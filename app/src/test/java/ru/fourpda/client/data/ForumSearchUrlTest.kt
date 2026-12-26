@@ -6,25 +6,39 @@ import org.junit.Test
 
 class ForumSearchUrlTest {
     @Test
-    fun buildsWholeForumSearchUrlAndEncodesCyrillic() {
+    fun buildsWholeForumSearchWithCorrectParameters() {
         assertEquals(
-            "forum/index.php?act=search&source=all&forums=all&subforums=1&query=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82",
-            ForumSearchUrl.forAllForums("привет")
+            "https://4pda.to/forum/index.php?act=search&result=topics&sort=rel&source=all&query=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82&subforums=1&noform=1&st=0&exclude_trash=0",
+            ForumSearchUrl.build("привет")
         )
     }
 
     @Test
-    fun trimsQueryAndEncodesSpacesAndReservedCharacters() {
-        assertEquals(
-            "forum/index.php?act=search&source=all&forums=all&subforums=1&query=android+%2B+%D1%82%D0%B5%D1%81%D1%82%26",
-            ForumSearchUrl.forAllForums("  android + тест&  ")
+    fun supportsTopicScopedPostSearchAndAuthor() {
+        val url = ForumSearchUrl.build(
+            query = "android", author = "Tester", scope = "topic",
+            currentUrl = "https://4pda.to/forum/index.php?showtopic=12345",
+            source = "pst", result = "posts", sort = "dd"
         )
+        assert(url.contains("result=posts"))
+        assert(url.contains("sort=dd"))
+        assert(url.contains("source=pst"))
+        assert(url.contains("username=Tester"))
+        assert(url.contains("topics%5B%5D=12345"))
     }
 
     @Test
-    fun rejectsQueriesShorterThanThreeCharacters() {
+    fun detectsCurrentTopicAndForum() {
+        assertEquals("topic", ForumSearchUrl.detectScope("https://4pda.to/forum/index.php?showtopic=123"))
+        assertEquals("forum", ForumSearchUrl.detectScope("https://4pda.to/forum/index.php?showforum=456"))
+        assertEquals("all", ForumSearchUrl.detectScope("https://4pda.to/forum/index.php"))
+    }
+
+    @Test
+    fun rejectsShortQueriesAndMissingContext() {
+        assertThrows(IllegalArgumentException::class.java) { ForumSearchUrl.build("ab") }
         assertThrows(IllegalArgumentException::class.java) {
-            ForumSearchUrl.forAllForums("ab")
+            ForumSearchUrl.build("hello", scope = "topic", currentUrl = "https://4pda.to/forum/index.php")
         }
     }
 }
