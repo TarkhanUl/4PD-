@@ -316,6 +316,18 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                 }
             }
         }
+        diagnosticReport?.let { report ->
+            if (!loading && !parsingPage && parsedPage == null && pageError == null) {
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = MaterialTheme.shapes.medium,
+                    tonalElevation = 6.dp
+                ) {
+                    Text(report, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
 
         if (loading || parsingPage) {
             Column(
