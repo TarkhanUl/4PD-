@@ -49,16 +49,26 @@ private fun FourPdaApp() {
     )
     var selected by remember { mutableIntStateOf(1) }
     var forumStartUrl by remember { mutableStateOf("https://4pda.to/forum/index.php") }
-    var feedUrl by remember { mutableStateOf("https://4pda.to/") }
+    var feedUrl by remember { mutableStateOf("https://4pda.to/news/") }
     var qmsUrl by remember { mutableStateOf("https://4pda.to/forum/index.php?act=qms") }
-    var profileUrl by remember { mutableStateOf("https://4pda.to/forum/index.php?act=idx") }
+    var profileUrl by remember { mutableStateOf("https://4pda.to/forum/index.php?act=UserCP") }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = androidx.compose.ui.graphics.Color(0xFF64B5F6),
         secondary = androidx.compose.ui.graphics.Color(0xFF90CAF9)
     )) {
         Scaffold(
-            topBar = { TopAppBar(title = { Text("4PDA™") }) },
+            topBar = {
+                TopAppBar(
+                    title = { Text("4PDA™") },
+                    actions = {
+                        TextButton(onClick = {
+                            profileUrl = "https://4pda.to/forum/index.php?act=auth"
+                            selected = 4
+                        }) { Text("Войти") }
+                    }
+                )
+            },
             bottomBar = {
                 NavigationBar {
                     labels.forEachIndexed { index, label ->
