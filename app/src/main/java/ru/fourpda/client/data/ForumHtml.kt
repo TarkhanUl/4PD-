@@ -42,6 +42,80 @@ object ForumHtml {
             .values
             .mapNotNull { it.maxByOrNull { section -> section.title.length } }
 
+    /**
+     * Reads only real search-result cards. Unlike topics(), this never scans
+     * navigation/sidebar links across the entire document.
+     */
+    fun searchTopics(document: Document): List<ForumTopic> {
+        val renderedCards = document.select(".posts_list > .post_container[data-post-id][data-open-url]")
+            .mapNotNull { card ->
+                val titleLink = card.selectFirst(".post_title a") ?: return@mapNotNull null
+                val title = titleLink.text().replace(Regex("\\s+"), " ").trim()
+                val openUrl = resolveForumUrl(document, card.attr("data-open-url"))
+                val titleUrl = titleLink.absUrl("href")
+                val targetUrl = openUrl.ifBlank { titleUrl }
+                val id = Regex("[?&]showtopic=(\\d+)", RegexOption.IGNORE_CASE)
+                    .find(targetUrl)?.groupValues?.get(1)
+                    ?: Regex("[?&]showtopic=(\\d+)", RegexOption.IGNORE_CASE)
+                        .find(titleUrl)?.groupValues?.get(1)
+                if (id.isNullOrBlank() || title.isBlank() || !isForumUrl(targetUrl)) null
+                else ForumTopic(id, title, targetUrl)
+            }
+        if (renderedCards.isNotEmpty()) return renderedCards.distinctBy { it.id }
+
+        val resultRoots = document.select(
+            "#search-results, .search-results, .search_results, " +
+                ".search-results-list, .search_results_table, .search-results-container"
+        )
+        return resultRoots.flatMap { root -> extractTopics(root) }.distinctBy { it.id }
+    }
+
+    /** Parses search-result post cards from the 4PDA+ template when available. */
+    fun searchPosts(document: Document): List<ForumPost> {
+        val cards = document.select(".posts_list > .post_container[data-post-id]")
+        if (cards.isNotEmpty()) {
+            return cards.mapNotNull { card ->
+                val body = card.selectFirst(".post_body") ?: return@mapNotNull null
+                val safeHtml = Jsoup.clean(body.html(), document.baseUri(), postSafelist).trim()
+                if (Jsoup.parse(safeHtml).text().isBlank()) return@mapNotNull null
+                val postId = card.attr("data-post-id").trim()
+                ForumPost(
+                    id = postId.ifBlank { card.hashCode().toString() },
+                    author = firstText(card, ".nick b", ".nick", ".author", ".username")
+                        .ifBlank { card.attr("data-nick").ifBlank { "Пользователь" } },
+                    date = firstText(card, ".post_meta .date", ".date", "time"),
+                    contentHtml = safeHtml,
+                    url = resolveForumUrl(document, card.attr("data-open-url"))
+                )
+            }.distinctBy { it.id }
+        }
+        return posts(document)
+    }
+
+    private fun extractTopics(root: Element): List<ForumTopic> =
+        root.select("a[href*='showtopic=']").mapNotNull { link ->
+            val href = link.absUrl("href")
+            val title = link.text().replace(Regex("\\s+"), " ").trim()
+            val id = Regex("[?&]showtopic=(\\d+)", RegexOption.IGNORE_CASE)
+                .find(href)?.groupValues?.get(1)
+            if (id.isNullOrBlank() || title.isBlank() || title in setOf("+", "»", "...")
+                || title.matches(Regex("\\d+")) || !isForumUrl(href)) null
+            else ForumTopic(id, title, href)
+        }
+
+    private fun resolveForumUrl(document: Document, value: String): String {
+        if (value.isBlank() || value == "#") return ""
+        return runCatching { java.net.URI(document.baseUri()).resolve(value).toString() }
+            .getOrElse { value }
+    }
+
+    private fun isForumUrl(value: String): Boolean {
+        val uri = runCatching { java.net.URI(value) }.getOrNull() ?: return false
+        val host = uri.host?.lowercase() ?: return false
+        return uri.scheme.equals("https", true) &&
+            (host == "4pda.to" || host.endsWith(".4pda.to"))
+    }
+
     fun topics(document: Document): List<ForumTopic> =
         document.select("a[href*='showtopic=']")
             .mapNotNull { link ->
@@ -63,7 +137,7 @@ object ForumHtml {
      * also supported as a body wrapper, not assumed to be the whole post.
      */
     fun posts(document: Document): List<ForumPost> {
-        val containers = document.select("div[id^=post_id_], .post_block, div.post")
+        val containers = document.select("div[id^=post_id_], .post_block, .post_container[data-post-id], div.post")
             .distinctBy { element ->
                 element.id().ifBlank {
                     element.selectFirst("[id^=post-member-]")?.id()
@@ -92,7 +166,9 @@ object ForumHtml {
             val memberMarker = container.selectFirst("[id^=post-member-]")
                 ?: candidate.selectFirst("[id^=post-member-]")
             val markerId = memberMarker?.id()?.removePrefix("post-member-")
+            val dataPostId = container.attr("data-post-id").takeIf { it.isNotBlank() }
             val id = container.id().removePrefix("post_id_").takeIf { it != container.id() && it.isNotBlank() }
+                ?: dataPostId
                 ?: markerId?.takeIf { it.isNotBlank() }
                 ?: container.selectFirst("a[href*='findpost'], a[href*='&p='], a[href*='?p=']")
                     ?.let { Regex("[?&]p=(\\d+)").find(it.absUrl("href"))?.groupValues?.get(1) }
@@ -100,9 +176,9 @@ object ForumHtml {
 
             val author = firstText(
                 container, ".author", ".normalname", ".username", ".member_name",
-                ".post-author", ".post-author-name", "[id^=post-member-] a"
+                ".post-author", ".post-author-name", ".nick b", ".nick", "[id^=post-member-] a"
             ).ifBlank { "Пользователь" }
-            val date = firstText(container, ".post_date", ".post-date", ".published", "time")
+            val date = firstText(container, ".post_date", ".post-date", ".published", ".post_meta .date", ".date", "time")
             val safeHtml = Jsoup.clean(body.html(), document.baseUri(), postSafelist).trim()
             if (Jsoup.parse(safeHtml).text().isBlank()) null else ForumPost(
                 id = id.ifBlank { container.hashCode().toString() },
