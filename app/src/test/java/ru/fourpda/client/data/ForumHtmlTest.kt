@@ -70,6 +70,69 @@ class ForumHtmlTest {
     }
 
     @Test
+    fun searchTopicsReadOnlyExplicitResultCardsAndIgnoreNavigationLinks() {
+        val document = Jsoup.parse(
+            """
+            <nav><a href="https://4pda.to/forum/index.php?showtopic=111">Старая тема из меню</a></nav>
+            <div class="posts_list">
+                <div class="post_container" data-post-id="9001"
+                     data-open-url="https://4pda.to/forum/index.php?showtopic=222&amp;view=findpost&amp;p=9001">
+                    <div class="post_title">
+                        <a href="https://4pda.to/forum/index.php?showtopic=222">Нужная тема из результатов</a>
+                    </div>
+                </div>
+            </div>
+            """.trimIndent(),
+            "https://4pda.to/forum/index.php?act=search"
+        )
+
+        val topics = ForumHtml.searchTopics(document)
+
+        assertEquals(1, topics.size)
+        assertEquals("222", topics.single().id)
+        assertEquals("Нужная тема из результатов", topics.single().title)
+    }
+
+    @Test
+    fun searchTopicsDoNotFallBackToEveryShowtopicLink() {
+        val document = Jsoup.parse(
+            """<nav><a href="https://4pda.to/forum/index.php?showtopic=111">Старая тема</a></nav>""",
+            "https://4pda.to/forum/index.php?act=search"
+        )
+
+        assertTrue(ForumHtml.searchTopics(document).isEmpty())
+    }
+
+    @Test
+    fun searchPostsRead4pdaPlusPostCardMetadata() {
+        val document = Jsoup.parse(
+            """
+            <div class="posts_list">
+                <div class="post_container" data-post-id="321" data-nick="Автор"
+                     data-open-url="https://4pda.to/forum/index.php?showtopic=100&amp;findpost=321&amp;p=321">
+                    <div class="post_title"><a href="https://4pda.to/forum/index.php?showtopic=100">Тема</a></div>
+                    <div class="post_header">
+                        <span class="nick"><b>Автор</b></span>
+                        <span class="post_meta"><span class="date">Сегодня, 12:30</span></span>
+                    </div>
+                    <div class="post_body"><p>Текст найденного сообщения</p></div>
+                </div>
+            </div>
+            """.trimIndent(),
+            "https://4pda.to/forum/index.php?act=search"
+        )
+
+        val posts = ForumHtml.searchPosts(document)
+
+        assertEquals(1, posts.size)
+        assertEquals("321", posts.single().id)
+        assertEquals("Автор", posts.single().author)
+        assertEquals("Сегодня, 12:30", posts.single().date)
+        assertTrue(posts.single().contentHtml.contains("Текст найденного сообщения"))
+        assertTrue(posts.single().url.contains("p=321"))
+    }
+
+    @Test
     fun postHtmlKeepsSafeFormattingAndRemovesScript() {
         val document = Jsoup.parse(
             """<div class="post_block" id="post_id_999"><div class="post_body"><p><strong>Важно</strong></p><script>alert(1)</script><a href="javascript:alert(2)">опасная ссылка</a><table><tr><td>ячейка</td></tr></table></div></div>"""
