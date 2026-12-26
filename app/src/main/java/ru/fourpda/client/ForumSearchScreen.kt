@@ -17,11 +17,11 @@ fun ForumSearchScreen(
     onOpenSearch: (String) -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var author by remember { mutableStateOf("") }
+    var author by rememberSaveable { mutableStateOf("") }
     var scope by remember(currentUrl) { mutableStateOf(ForumSearchUrl.detectScope(currentUrl)) }
-    var source by remember { mutableStateOf("all") }
-    var result by remember { mutableStateOf("topics") }
-    var sort by remember { mutableStateOf("rel") }
+    var source by rememberSaveable { mutableStateOf("all") }
+    var result by rememberSaveable { mutableStateOf("topics") }
+    var sort by rememberSaveable { mutableStateOf("rel") }
     var error by remember { mutableStateOf<String?>(null) }
 
     val canSearch = query.trim().length >= 3 || author.trim().length >= 3
