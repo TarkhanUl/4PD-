@@ -212,6 +212,45 @@ class ForumHtmlTest {
     }
 
     @Test
+    fun topicPostsParseStandalonePostMainBodyElements() {
+        val document = Jsoup.parse(
+            """
+            <body>
+              <div id="topic-wrapper">
+                <div>
+                  <div class="post_header">
+                    <span class="inf nick">Автор новой разметки</span>
+                    <span class="inf post_meta"><span class="date">Сегодня, 14:20</span></span>
+                  </div>
+                  <div id="post-main-49549047" class="post_body">
+                    <p>Сообщение из актуальной разметки 4PDA</p>
+                  </div>
+                </div>
+                <div>
+                  <div class="post_header"><span class="inf nick">Второй автор</span></div>
+                  <div id="post-main-49552744" class="post_body">
+                    <p>Второе сообщение</p>
+                  </div>
+                </div>
+              </div>
+            </body>
+            """.trimIndent(),
+            "https://4pda.to/forum/index.php?showtopic=744977"
+        )
+
+        val posts = ForumHtml.posts(document)
+
+        assertEquals(2, posts.size)
+        assertEquals("49549047", posts[0].id)
+        assertEquals("Автор новой разметки", posts[0].author)
+        assertEquals("Сегодня, 14:20", posts[0].date)
+        assertTrue(posts[0].contentHtml.contains("Сообщение из актуальной разметки 4PDA"))
+        assertEquals("49552744", posts[1].id)
+        assertEquals("Второй автор", posts[1].author)
+        assertTrue(posts[1].contentHtml.contains("Второе сообщение"))
+    }
+
+    @Test
     fun postHtmlKeepsSafeFormattingAndRemovesScript() {
         val document = Jsoup.parse(
             """<div class="post_block" id="post_id_999"><div class="post_body"><p><strong>Важно</strong></p><script>alert(1)</script><a href="javascript:alert(2)">опасная ссылка</a><table><tr><td>ячейка</td></tr></table></div></div>"""
