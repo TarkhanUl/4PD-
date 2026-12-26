@@ -13,7 +13,7 @@ object ForumHtml {
         document.title().ifBlank { "Форум 4PDA" }
 
     fun sections(document: Document): List<ForumSection> {
-        return document.select("a[href*="showforum="]")
+        return document.select("a[href*='showforum=']")
             .mapNotNull { link ->
                 val href = link.absUrl("href")
                 val title = link.text().trim()
