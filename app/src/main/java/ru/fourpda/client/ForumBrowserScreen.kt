@@ -37,14 +37,8 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
     BackHandler(enabled = webView?.canGoBack() == true) { webView?.goBack() }
 
     Column(modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Button(onClick = { webView?.goBack() }, enabled = webView?.canGoBack() == true) { Text("Назад") }
-            Button(onClick = { webView?.reload() }, enabled = webView != null) { Text("Обновить") }
-            if (loading) CircularProgressIndicator()
+        if (loading) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
         pageError?.let {
             Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
