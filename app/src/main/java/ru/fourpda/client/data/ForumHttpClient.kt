@@ -28,7 +28,7 @@ class ForumHttpClient {
             if (!response.isSuccessful) error("Ошибка загрузки: HTTP ${response.code}")
             val body = response.body ?: error("Сайт вернул пустой ответ")
             // Jsoup определяет кодировку по HTTP-заголовку и meta charset страницы.
-            return Jsoup.parse(body.bytes(), null, response.request.url.toString())
+            return Jsoup.parse(body.byteStream(), null, response.request.url.toString())
         }
     }
 }
