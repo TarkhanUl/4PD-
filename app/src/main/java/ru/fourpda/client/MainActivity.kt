@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -47,13 +48,18 @@ private fun FourPdaApp() {
         Icons.Default.Home, Icons.Default.Home, Icons.Default.Search,
         Icons.Default.Person, Icons.Default.Person
     )
-    var selected by remember { mutableIntStateOf(1) }
-    var forumStartUrl by remember { mutableStateOf("https://4pda.to/forum/index.php") }
-    var feedUrl by remember { mutableStateOf("https://4pda.to/news/") }
-    var qmsUrl by remember { mutableStateOf("https://4pda.to/forum/index.php?act=qms") }
+    var selected by rememberSaveable { mutableIntStateOf(1) }
+    var feedVisited by rememberSaveable { mutableStateOf(false) }
+    var forumVisited by rememberSaveable { mutableStateOf(true) }
+    var searchVisited by rememberSaveable { mutableStateOf(false) }
+    var qmsVisited by rememberSaveable { mutableStateOf(false) }
+    var profileVisited by rememberSaveable { mutableStateOf(false) }
+    var forumStartUrl by rememberSaveable { mutableStateOf("https://4pda.to/forum/index.php") }
+    var feedUrl by rememberSaveable { mutableStateOf("https://4pda.to/news/") }
+    var qmsUrl by rememberSaveable { mutableStateOf("https://4pda.to/forum/index.php?act=qms") }
     val profileHomeUrl = "https://4pda.to/forum/index.php?act=UserCP"
-    var profileUrl by remember { mutableStateOf(profileHomeUrl) }
-    var loginInProgress by remember { mutableStateOf(false) }
+    var profileUrl by rememberSaveable { mutableStateOf(profileHomeUrl) }
+    var loginInProgress by rememberSaveable { mutableStateOf(false) }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = androidx.compose.ui.graphics.Color(0xFF64B5F6),
@@ -68,6 +74,7 @@ private fun FourPdaApp() {
                             profileUrl = "https://4pda.to/forum/index.php?act=auth"
                             loginInProgress = true
                             selected = 4
+                            profileVisited = true
                         }) { Text("Войти") }
                     }
                 )
@@ -77,7 +84,16 @@ private fun FourPdaApp() {
                     labels.forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = selected == index,
-                            onClick = { selected = index },
+                            onClick = {
+                                selected = index
+                                when (index) {
+                                    0 -> feedVisited = true
+                                    1 -> forumVisited = true
+                                    2 -> searchVisited = true
+                                    3 -> qmsVisited = true
+                                    4 -> profileVisited = true
+                                }
+                            },
                             icon = { Icon(icons[index], contentDescription = label) },
                             label = { Text(label) }
                         )
@@ -85,48 +101,61 @@ private fun FourPdaApp() {
                 }
             }
         ) { padding ->
-            when (selected) {
-                0 -> ForumBrowserScreen(
-                    initialUrl = feedUrl,
-                    modifier = Modifier.padding(padding),
-                    onUrlChanged = { feedUrl = it }
-                )
-                1 -> ForumBrowserScreen(
-                    initialUrl = forumStartUrl,
-                    modifier = Modifier.padding(padding),
-                    onUrlChanged = { forumStartUrl = it }
-                )
-                2 -> ForumSearchScreen(
-                    modifier = Modifier.padding(padding),
-                    currentUrl = forumStartUrl,
-                    onOpenSearch = { url ->
-                        forumStartUrl = url
-                        selected = 1
-                    }
-                )
-                3 -> ForumBrowserScreen(
-                    initialUrl = qmsUrl,
-                    modifier = Modifier.padding(padding),
-                    onUrlChanged = { qmsUrl = it }
-                )
-                else -> ForumBrowserScreen(
-                    initialUrl = profileUrl,
-                    modifier = Modifier.padding(padding),
-                    onUrlChanged = { url ->
-                        val isNewsLanding = url.startsWith("https://4pda.to/news/")
-                        if (loginInProgress && isNewsLanding) {
-                            // 4PDA may send a successful login back to the news page.
-                            // Keep the Profile tab anchored to the account page instead.
-                            loginInProgress = false
-                            profileUrl = profileHomeUrl
-                        } else if (url.contains("act=UserCP") || url.contains("showuser=")) {
-                            loginInProgress = false
-                            profileUrl = url
-                        } else if (!loginInProgress && !isNewsLanding) {
-                            profileUrl = url
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                if (feedVisited) {
+                    ForumBrowserScreen(
+                        initialUrl = feedUrl,
+                        modifier = if (selected == 0) Modifier.fillMaxSize() else Modifier.size(0.dp),
+                        active = selected == 0,
+                        onUrlChanged = { feedUrl = it }
+                    )
+                }
+                if (forumVisited) {
+                    ForumBrowserScreen(
+                        initialUrl = forumStartUrl,
+                        modifier = if (selected == 1) Modifier.fillMaxSize() else Modifier.size(0.dp),
+                        active = selected == 1,
+                        onUrlChanged = { forumStartUrl = it }
+                    )
+                }
+                if (searchVisited) {
+                    ForumSearchScreen(
+                        modifier = if (selected == 2) Modifier.fillMaxSize() else Modifier.size(0.dp),
+                        currentUrl = forumStartUrl,
+                        onOpenSearch = { url ->
+                            forumStartUrl = url
+                            forumVisited = true
+                            selected = 1
                         }
-                    }
-                )
+                    )
+                }
+                if (qmsVisited) {
+                    ForumBrowserScreen(
+                        initialUrl = qmsUrl,
+                        modifier = if (selected == 3) Modifier.fillMaxSize() else Modifier.size(0.dp),
+                        active = selected == 3,
+                        onUrlChanged = { qmsUrl = it }
+                    )
+                }
+                if (profileVisited) {
+                    ForumBrowserScreen(
+                        initialUrl = profileUrl,
+                        modifier = if (selected == 4) Modifier.fillMaxSize() else Modifier.size(0.dp),
+                        active = selected == 4,
+                        onUrlChanged = { url ->
+                            val isNewsLanding = url.startsWith("https://4pda.to/news/")
+                            if (loginInProgress && isNewsLanding) {
+                                loginInProgress = false
+                                profileUrl = profileHomeUrl
+                            } else if (url.contains("act=UserCP") || url.contains("showuser=")) {
+                                loginInProgress = false
+                                profileUrl = url
+                            } else if (!loginInProgress && !isNewsLanding) {
+                                profileUrl = url
+                            }
+                        }
+                    )
+                }
             }
         }
     }
