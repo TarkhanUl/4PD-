@@ -165,7 +165,7 @@ object ForumHtml {
                 ".post_container[data-post-id]:not(.topic_hat_entry):not(.top_hat_entry)"
         )
         if (modernContainers.isNotEmpty()) {
-            return modernContainers.mapNotNull { container ->
+            val modernPosts = modernContainers.mapNotNull { container ->
                 val body = container.selectFirst(".post_body") ?: return@mapNotNull null
                 val safeHtml = Jsoup.clean(body.html(), document.baseUri(), postSafelist).trim()
                 if (Jsoup.parse(safeHtml).text().isBlank()) return@mapNotNull null
@@ -192,8 +192,11 @@ object ForumHtml {
                     ?.absUrl("href").orEmpty()
                 ForumPost(id.ifBlank { container.hashCode().toString() }, author, date, safeHtml, url)
             }.distinctBy { it.id }
+            if (modernPosts.isNotEmpty()) return modernPosts
         }
 
+        // Some legacy topic pages contain modern wrapper elements but keep the actual
+        // message body in the older IP.Board structure. Do not stop on an empty modern parse.
         val containers = document.select("div[id^=post_id_], .post_block, div.post")
             .distinctBy { element ->
                 element.id().ifBlank {
