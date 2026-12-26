@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -61,6 +63,7 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
     var showWebsite by remember { mutableStateOf(false) }
     var diagnosticReport by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val clipboardManager = LocalClipboardManager.current
 
     fun parseCurrentPage(view: WebView, attempt: Int = 0) {
         val pageUrl = view.url ?: currentUrl
@@ -331,7 +334,21 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                     shape = MaterialTheme.shapes.medium,
                     tonalElevation = 6.dp
                 ) {
-                    Text(report, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Диагностика", style = MaterialTheme.typography.titleSmall)
+                            TextButton(onClick = {
+                                clipboardManager.setText(AnnotatedString(report))
+                            }) {
+                                Text("Копировать лог")
+                            }
+                        }
+                        Text(report, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
