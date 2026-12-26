@@ -161,6 +161,10 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
             factory = { context ->
                 CookieManager.getInstance().setAcceptCookie(true)
                 WebView(context).apply {
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    }
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.databaseEnabled = true
@@ -189,6 +193,9 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                         }
 
                         override fun onPageFinished(view: WebView?, url: String?) {
+                            // Persist the shared 4PDA WebView session so QMS/profile
+                            // remain signed in after switching tabs or restarting the app.
+                            CookieManager.getInstance().flush()
                             loading = false
                             if (url != null && isAllowedForumUrl(url)) {
                                 currentUrl = url
@@ -231,6 +238,7 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                 }
             },
             onRelease = { view ->
+                CookieManager.getInstance().flush()
                 view.stopLoading()
                 view.destroy()
                 if (webView === view) webView = null
