@@ -13,17 +13,39 @@ import android.webkit.WebViewClient
 import android.net.http.SslError
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.jsoup.Jsoup
+import ru.fourpda.client.data.ForumHtml
+import ru.fourpda.client.data.ForumPost
+import ru.fourpda.client.data.ForumSection
+import ru.fourpda.client.data.ForumTopic
 
 private fun isAllowedForumUrl(value: String): Boolean {
     val uri = runCatching { Uri.parse(value) }.getOrNull() ?: return false
     val host = uri.host?.lowercase() ?: return false
     return uri.scheme == "https" && (host == "4pda.to" || host.endsWith(".4pda.to"))
+}
+
+private data class ParsedForumPage(
+    val title: String,
+    val sections: List<ForumSection> = emptyList(),
+    val topics: List<ForumTopic> = emptyList(),
+    val posts: List<ForumPost> = emptyList()
+) {
+    val hasContent: Boolean
+        get() = sections.isNotEmpty() || topics.isNotEmpty() || posts.isNotEmpty()
 }
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -33,18 +55,59 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
     var loading by remember { mutableStateOf(true) }
     var pageError by remember { mutableStateOf<String?>(null) }
     var currentUrl by remember(initialUrl) { mutableStateOf(initialUrl) }
+    var parsedPage by remember { mutableStateOf<ParsedForumPage?>(null) }
+    var showWebsite by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
-    BackHandler(enabled = webView?.canGoBack() == true) { webView?.goBack() }
+    fun parseCurrentPage(view: WebView) {
+        val pageUrl = view.url ?: currentUrl
+        if (!isAllowedForumUrl(pageUrl)) return
+        view.evaluateJavascript("(function(){return document.documentElement.outerHTML;})()") { encoded ->
+            if (encoded.isNullOrBlank() || encoded == "null") {
+                parsedPage = null
+                return@evaluateJavascript
+            }
+            val html = runCatching { JSONArray("[$encoded]").getString(0) }.getOrNull()
+            if (html.isNullOrBlank()) {
+                parsedPage = null
+                return@evaluateJavascript
+            }
+            scope.launch {
+                val result = withContext(Dispatchers.Default) {
+                    runCatching {
+                        val document = Jsoup.parse(html, pageUrl)
+                        val topicPage = pageUrl.contains("showtopic=")
+                        val sectionPage = pageUrl.contains("showforum=")
+                        ParsedForumPage(
+                            title = ForumHtml.pageTitle(document),
+                            sections = if (!sectionPage && !topicPage) ForumHtml.sections(document) else emptyList(),
+                            topics = if (sectionPage || pageUrl.contains("act=search")) ForumHtml.topics(document) else emptyList(),
+                            posts = if (topicPage) ForumHtml.posts(document) else emptyList()
+                        )
+                    }.getOrNull()
+                }
+                parsedPage = result?.takeIf { it.hasContent }
+                showWebsite = parsedPage == null
+            }
+        }
+    }
 
-    Column(modifier.fillMaxSize()) {
-        if (loading) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-        }
-        pageError?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        }
+    BackHandler(enabled = webView?.canGoBack() == true && !showWebsite) {
+        webView?.goBack()
+        parsedPage = null
+        loading = true
+    }
+    BackHandler(enabled = webView?.canGoBack() == true && showWebsite) {
+        webView?.goBack()
+        parsedPage = null
+        loading = true
+    }
+
+    Box(modifier.fillMaxSize()) {
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(
+                if (parsedPage != null && !showWebsite) Modifier.alpha(0f) else Modifier
+            ),
             factory = { context ->
                 CookieManager.getInstance().setAcceptCookie(true)
                 WebView(context).apply {
@@ -66,21 +129,41 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                             val target = request?.url?.toString() ?: return true
                             return !isAllowedForumUrl(target)
                         }
+
                         override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                             loading = true
                             pageError = null
+                            parsedPage = null
+                            showWebsite = false
                             if (url != null && isAllowedForumUrl(url)) currentUrl = url
                         }
+
                         override fun onPageFinished(view: WebView?, url: String?) {
                             loading = false
-                            if (url != null && isAllowedForumUrl(url)) currentUrl = url
+                            if (url != null && isAllowedForumUrl(url)) {
+                                currentUrl = url
+                                view?.let(::parseCurrentPage)
+                            }
                         }
+
                         override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
                             if (request?.isForMainFrame == true) {
                                 loading = false
                                 pageError = "Не удалось загрузить страницу: " + (error?.description ?: "ошибка сети")
                             }
                         }
+
+                        override fun onReceivedHttpError(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                            errorResponse: android.webkit.WebResourceResponse?
+                        ) {
+                            if (request?.isForMainFrame == true && errorResponse != null) {
+                                loading = false
+                                pageError = "Сайт вернул HTTP ${errorResponse.statusCode}"
+                            }
+                        }
+
                         override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: SslError?) {
                             handler?.cancel()
                             loading = false
@@ -92,7 +175,9 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                 }
             },
             update = { view ->
-                if (view.url != currentUrl && currentUrl != initialUrl && isAllowedForumUrl(currentUrl)) view.loadUrl(currentUrl)
+                if (view.url != currentUrl && isAllowedForumUrl(currentUrl)) {
+                    view.loadUrl(currentUrl)
+                }
             },
             onRelease = { view ->
                 view.stopLoading()
@@ -100,5 +185,114 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                 if (webView === view) webView = null
             }
         )
+
+        if (parsedPage != null && !showWebsite) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background
+            ) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            parsedPage?.title ?: "Форум",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = { showWebsite = true }) { Text("Версия сайта") }
+                    }
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val page = parsedPage
+                        if (page != null && page.sections.isNotEmpty()) {
+                            items(page.sections, key = { "section-${it.id}" }) { section ->
+                                ElevatedCard(
+                                    onClick = {
+                                        parsedPage = null
+                                        loading = true
+                                        webView?.loadUrl(section.url)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(section.title, style = MaterialTheme.typography.titleMedium)
+                                    }
+                                }
+                            }
+                        }
+                        if (page != null && page.topics.isNotEmpty()) {
+                            items(page.topics, key = { "topic-${it.id}" }) { topic ->
+                                ElevatedCard(
+                                    onClick = {
+                                        parsedPage = null
+                                        loading = true
+                                        webView?.loadUrl(topic.url)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(topic.title, Modifier.fillMaxWidth().padding(16.dp), style = MaterialTheme.typography.titleMedium)
+                                }
+                            }
+                        }
+                        if (page != null && page.posts.isNotEmpty()) {
+                            items(page.posts, key = { "post-${it.id}" }) { post ->
+                                ElevatedCard(Modifier.fillMaxWidth()) {
+                                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                        Text(post.author, style = MaterialTheme.typography.titleMedium)
+                                        if (post.date.isNotBlank()) {
+                                            Text(
+                                                post.date,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(top = 3.dp, bottom = 10.dp)
+                                            )
+                                        }
+                                        ForumPostContent(post.contentHtml)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (!loading && pageError == null && parsedPage == null) {
+            Surface(
+                modifier = Modifier.align(Alignment.TopCenter).padding(8.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                shape = MaterialTheme.shapes.medium,
+                tonalElevation = 3.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Страница открыта в режиме сайта", style = MaterialTheme.typography.labelMedium)
+                    TextButton(onClick = { webView?.let(::parseCurrentPage) }) { Text("Попробовать нативный вид") }
+                }
+            }
+        }
+
+        if (loading) {
+            LinearProgressIndicator(Modifier.align(Alignment.TopCenter).fillMaxWidth())
+        }
+        pageError?.let {
+            Surface(
+                modifier = Modifier.align(Alignment.TopCenter).padding(12.dp),
+                color = MaterialTheme.colorScheme.surface,
+                shape = MaterialTheme.shapes.medium,
+                tonalElevation = 4.dp
+            ) {
+                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(12.dp))
+            }
+        }
     }
 }
