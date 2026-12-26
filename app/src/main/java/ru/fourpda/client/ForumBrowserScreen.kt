@@ -84,11 +84,14 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                         val document = Jsoup.parse(html, pageUrl)
                         val topicPage = pageUrl.contains("showtopic=")
                         val sectionPage = pageUrl.contains("showforum=")
+                        val searchPage = pageUrl.contains("act=search")
+                        val postSearch = searchPage && Regex("[?&]result=posts", RegexOption.IGNORE_CASE).containsMatchIn(pageUrl)
                         ParsedForumPage(
                             title = ForumHtml.pageTitle(document),
-                            sections = if (!sectionPage && !topicPage) ForumHtml.sections(document) else emptyList(),
-                            topics = if (sectionPage || (pageUrl.contains("act=search") && !pageUrl.contains("result=posts"))) ForumHtml.topics(document) else emptyList(),
-                            posts = if (topicPage || (pageUrl.contains("act=search") && pageUrl.contains("result=posts"))) ForumHtml.posts(document) else emptyList()
+                            // Search pages must never include the forum's global section/navigation list.
+                            sections = if (!searchPage && !sectionPage && !topicPage) ForumHtml.sections(document) else emptyList(),
+                            topics = if (sectionPage || (searchPage && !postSearch)) ForumHtml.topics(document) else emptyList(),
+                            posts = if (topicPage || postSearch) ForumHtml.posts(document) else emptyList()
                         )
                     }.getOrNull()
                 }
