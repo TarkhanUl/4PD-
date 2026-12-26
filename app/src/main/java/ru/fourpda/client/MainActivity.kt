@@ -50,6 +50,7 @@ private fun FourPdaApp() {
         Icons.Default.Mail, Icons.Default.Person
     )
     var selected by remember { mutableIntStateOf(1) }
+    var forumStartUrl by remember { mutableStateOf("https://4pda.to/forum/index.php") }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = androidx.compose.ui.graphics.Color(0xFF64B5F6),
@@ -71,7 +72,14 @@ private fun FourPdaApp() {
             }
         ) { padding ->
             when (selected) {
-                1 -> ForumScreen(Modifier.padding(padding))
+                1 -> ForumScreen(Modifier.padding(padding), initialUrl = forumStartUrl)
+                2 -> ForumSearchScreen(
+                    modifier = Modifier.padding(padding),
+                    onOpenTopic = { url ->
+                        forumStartUrl = url
+                        selected = 1
+                    }
+                )
                 else -> PlaceholderScreen(labels[selected], Modifier.padding(padding))
             }
         }
@@ -79,9 +87,12 @@ private fun FourPdaApp() {
 }
 
 @Composable
-private fun ForumScreen(modifier: Modifier = Modifier) {
+private fun ForumScreen(
+    modifier: Modifier = Modifier,
+    initialUrl: String = "https://4pda.to/forum/index.php"
+) {
     val client = remember { ForumHttpClient() }
-    var currentUrl by remember { mutableStateOf("https://4pda.to/forum/index.php") }
+    var currentUrl by remember(initialUrl) { mutableStateOf(initialUrl) }
     var currentTitle by remember { mutableStateOf("Форум") }
     var sections by remember { mutableStateOf<List<ForumSection>>(emptyList()) }
     var topics by remember { mutableStateOf<List<ForumTopic>>(emptyList()) }
