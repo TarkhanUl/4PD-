@@ -57,8 +57,7 @@ private fun FourPdaApp() {
     var forumStartUrl by rememberSaveable { mutableStateOf("https://4pda.to/forum/index.php") }
     var feedUrl by rememberSaveable { mutableStateOf("https://4pda.to/news/") }
     var qmsUrl by rememberSaveable { mutableStateOf("https://4pda.to/forum/index.php?act=qms") }
-    val profileHomeUrl = "https://4pda.to/forum/index.php?act=UserCP"
-    var profileUrl by rememberSaveable { mutableStateOf(profileHomeUrl) }
+    var profileUrl by rememberSaveable { mutableStateOf("https://4pda.to/forum/index.php?act=auth") }
     var loginInProgress by rememberSaveable { mutableStateOf(false) }
 
     MaterialTheme(colorScheme = darkColorScheme(
@@ -153,7 +152,7 @@ private fun FourPdaApp() {
                                 // Не подменяем личный профиль адресом панели управления:
                                 // ссылка showuser=... будет обнаружена отдельно из шапки страницы.
                                 loginInProgress = false
-                            } else if (url.contains("act=UserCP") || url.contains("showuser=")) {
+                            } else if (url.contains("showuser=")) {
                                 loginInProgress = false
                                 profileUrl = url
                             } else if (!loginInProgress && !isNewsLanding) {
