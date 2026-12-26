@@ -5,6 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ru.fourpda.client.data.ForumSearchUrl
@@ -15,7 +16,7 @@ fun ForumSearchScreen(
     currentUrl: String,
     onOpenSearch: (String) -> Unit
 ) {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     var author by remember { mutableStateOf("") }
     var scope by remember(currentUrl) { mutableStateOf(ForumSearchUrl.detectScope(currentUrl)) }
     var source by remember { mutableStateOf("all") }
