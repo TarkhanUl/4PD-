@@ -55,7 +55,7 @@ private fun FourPdaApp() {
     var qmsVisited by rememberSaveable { mutableStateOf(false) }
     var profileVisited by rememberSaveable { mutableStateOf(false) }
     var forumStartUrl by rememberSaveable { mutableStateOf("https://4pda.to/forum/index.php") }
-    var feedUrl by rememberSaveable { mutableStateOf("https://4pda.to/news/") }
+    var feedUrl by rememberSaveable { mutableStateOf("https://4pda.to/") }
     var qmsUrl by rememberSaveable { mutableStateOf("https://4pda.to/forum/index.php?act=qms") }
     var profileUrl by rememberSaveable { mutableStateOf("https://4pda.to/forum/index.php?act=auth") }
     var loginInProgress by rememberSaveable { mutableStateOf(false) }
