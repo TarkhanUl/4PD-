@@ -51,7 +51,9 @@ private fun FourPdaApp() {
     var forumStartUrl by remember { mutableStateOf("https://4pda.to/forum/index.php") }
     var feedUrl by remember { mutableStateOf("https://4pda.to/news/") }
     var qmsUrl by remember { mutableStateOf("https://4pda.to/forum/index.php?act=qms") }
-    var profileUrl by remember { mutableStateOf("https://4pda.to/forum/index.php?act=UserCP") }
+    val profileHomeUrl = "https://4pda.to/forum/index.php?act=UserCP"
+    var profileUrl by remember { mutableStateOf(profileHomeUrl) }
+    var loginInProgress by remember { mutableStateOf(false) }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = androidx.compose.ui.graphics.Color(0xFF64B5F6),
@@ -64,6 +66,7 @@ private fun FourPdaApp() {
                     actions = {
                         TextButton(onClick = {
                             profileUrl = "https://4pda.to/forum/index.php?act=auth"
+                            loginInProgress = true
                             selected = 4
                         }) { Text("Войти") }
                     }
@@ -109,7 +112,20 @@ private fun FourPdaApp() {
                 else -> ForumBrowserScreen(
                     initialUrl = profileUrl,
                     modifier = Modifier.padding(padding),
-                    onUrlChanged = { profileUrl = it }
+                    onUrlChanged = { url ->
+                        val isNewsLanding = url.startsWith("https://4pda.to/news/")
+                        if (loginInProgress && isNewsLanding) {
+                            // 4PDA may send a successful login back to the news page.
+                            // Keep the Profile tab anchored to the account page instead.
+                            loginInProgress = false
+                            profileUrl = profileHomeUrl
+                        } else if (url.contains("act=UserCP") || url.contains("showuser=")) {
+                            loginInProgress = false
+                            profileUrl = url
+                        } else if (!loginInProgress && !isNewsLanding) {
+                            profileUrl = url
+                        }
+                    }
                 )
             }
         }
