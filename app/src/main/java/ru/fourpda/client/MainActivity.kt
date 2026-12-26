@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -46,8 +44,8 @@ class MainActivity : ComponentActivity() {
 private fun FourPdaApp() {
     val labels = listOf("Лента", "Форум", "Поиск", "QMS", "Профиль")
     val icons = listOf(
-        Icons.Default.Home, Icons.Default.Forum, Icons.Default.Search,
-        Icons.Default.Mail, Icons.Default.Person
+        Icons.Default.Home, Icons.Default.Home, Icons.Default.Search,
+        Icons.Default.Person, Icons.Default.Person
     )
     var selected by remember { mutableIntStateOf(1) }
     var forumStartUrl by remember { mutableStateOf("https://4pda.to/forum/index.php") }
@@ -218,7 +216,7 @@ private fun ForumScreen(
                                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.Forum, contentDescription = null)
+                                Icon(Icons.Default.Home, contentDescription = null)
                                 Spacer(Modifier.width(12.dp))
                                 Text(section.title, style = MaterialTheme.typography.titleMedium)
                             }
@@ -237,7 +235,7 @@ private fun ForumScreen(
                                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.Forum, contentDescription = null)
+                                Icon(Icons.Default.Home, contentDescription = null)
                                 Spacer(Modifier.width(12.dp))
                                 Text(topic.title, style = MaterialTheme.typography.titleMedium)
                             }
