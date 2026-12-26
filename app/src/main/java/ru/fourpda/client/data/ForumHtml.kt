@@ -159,7 +159,42 @@ object ForumHtml {
      * also supported as a body wrapper, not assumed to be the whole post.
      */
     fun posts(document: Document): List<ForumPost> {
-        val containers = document.select("div[id^=post_id_], .post_block, .post_container[data-post-id], div.post")
+        // Modern 4PDA topic pages have one .post_container[data-post-id] per reply.
+        val modernContainers = document.select(
+            "body#topic .post_container[data-post-id]:not(.topic_hat_entry):not(.top_hat_entry), " +
+                ".post_container[data-post-id]:not(.topic_hat_entry):not(.top_hat_entry)"
+        )
+        if (modernContainers.isNotEmpty()) {
+            return modernContainers.mapNotNull { container ->
+                val body = container.selectFirst(".post_body") ?: return@mapNotNull null
+                val safeHtml = Jsoup.clean(body.html(), document.baseUri(), postSafelist).trim()
+                if (Jsoup.parse(safeHtml).text().isBlank()) return@mapNotNull null
+                val id = container.attr("data-post-id").trim()
+                val author = firstText(
+                    container,
+                    ".post_header .header_wrapper > .inf.nick",
+                    ".post_header .inf.nick",
+                    ".post_header .nick",
+                    ".nick b",
+                    ".nick",
+                    ".author"
+                ).ifBlank { "Пользователь" }
+                val date = firstText(
+                    container,
+                    ".post_header .header_wrapper > .inf.post_meta > .date",
+                    ".post_header .inf.post_meta > .date",
+                    ".post_header .post_meta .date",
+                    ".post_date",
+                    ".date",
+                    "time"
+                )
+                val url = container.selectFirst("a[href*=findpost], a[href*=&p=], a[href*=?p=]")
+                    ?.absUrl("href").orEmpty()
+                ForumPost(id.ifBlank { container.hashCode().toString() }, author, date, safeHtml, url)
+            }.distinctBy { it.id }
+        }
+
+        val containers = document.select("div[id^=post_id_], .post_block, div.post")
             .distinctBy { element ->
                 element.id().ifBlank {
                     element.selectFirst("[id^=post-member-]")?.id()
