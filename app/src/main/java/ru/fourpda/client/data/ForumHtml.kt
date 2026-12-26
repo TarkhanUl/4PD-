@@ -68,7 +68,7 @@ object ForumHtml {
 
     fun posts(document: Document): List<ForumPost> {
         val containers = document.select("div[id^=post_id_], .post_block")
-            .distinctBy { it.id.ifBlank { it.outerHtml().hashCode().toString() } }
+            .distinctBy { it.id().ifBlank { it.outerHtml().hashCode().toString() } }
 
         return containers.mapNotNull { container ->
             val body = firstPresent(
