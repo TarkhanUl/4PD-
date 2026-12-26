@@ -19,12 +19,19 @@ data class ForumPost(
 
 object ForumHtml {
     private val postSafelist = Safelist.relaxed()
-        .addTags("table", "thead", "tbody", "tfoot", "tr", "th", "td", "blockquote", "hr")
+        .addTags("table", "thead", "tbody", "tfoot", "tr", "th", "td", "blockquote", "hr", "figure", "figcaption", "video", "audio", "source", "sub", "sup", "del", "ins", "details", "summary")
         .addAttributes("img", "src", "alt", "title", "width", "height")
+        .addAttributes("video", "src", "controls", "poster", "width", "height")
+        .addAttributes("audio", "src", "controls")
+        .addAttributes("source", "src", "type")
         .addAttributes("td", "colspan", "rowspan")
         .addAttributes("th", "colspan", "rowspan")
         .addAttributes("table", "border", "cellpadding", "cellspacing")
         .addProtocols("img", "src", "https", "http")
+        .addProtocols("video", "src", "https", "http")
+        .addProtocols("video", "poster", "https", "http")
+        .addProtocols("audio", "src", "https", "http")
+        .addProtocols("source", "src", "https", "http")
         .addProtocols("a", "href", "https", "http")
 
     fun pageTitle(document: Document): String =
@@ -106,7 +113,7 @@ object ForumHtml {
                     contentHtml = safeHtml,
                     url = resolveForumUrl(document, card.attr("data-open-url")),
                     profileUrl = safeForumLink(card, ".nick a[href*='showuser=']", ".post_header a[href*='showuser=']", "a[href*='showuser=']"),
-                    avatarUrl = safeForumImage(card, ".post_header img.avatar", ".post_header .avatar img", ".post_header img[src]", "img.avatar")
+                    avatarUrl = safeForumImage(card, ".post_header img.avatar", ".post_header .avatar img", ".post_header img[src]", ".post_header [data-src]", "img.avatar")
                 )
             }.distinctBy { it.id }
         }
