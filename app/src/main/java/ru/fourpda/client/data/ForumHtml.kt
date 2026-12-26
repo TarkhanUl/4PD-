@@ -47,6 +47,13 @@ object ForumHtml {
      * navigation/sidebar links across the entire document.
      */
     fun searchTopics(document: Document): List<ForumTopic> {
+        // SearchParser in 4PDA+ identifies topic hits by this exact result-row selector.
+        val titleLinks = document.select("div.topic_title a[href*='showtopic=']")
+        if (titleLinks.isNotEmpty()) {
+            return titleLinks.mapNotNull { link -> topicFromLink(link) }.distinctBy { it.id }
+        }
+
+        // Also support the dedicated rendered search template used by 4PDA+.
         val renderedCards = document.select(".posts_list > .post_container[data-post-id][data-open-url]")
             .mapNotNull { card ->
                 val titleLink = card.selectFirst(".post_title a") ?: return@mapNotNull null
@@ -67,7 +74,17 @@ object ForumHtml {
             "#search-results, .search-results, .search_results, " +
                 ".search-results-list, .search_results_table, .search-results-container"
         )
-        return resultRoots.flatMap { root -> extractTopics(root) }.distinctBy { it.id }
+        return resultRoots.flatMap { root -> root.select("div.topic_title a[href*='showtopic=']").mapNotNull { topicFromLink(it) } }
+            .distinctBy { it.id }
+    }
+
+    private fun topicFromLink(link: Element): ForumTopic? {
+        val href = link.absUrl("href")
+        val title = link.text().replace(Regex("\\s+"), " ").trim()
+        val id = Regex("[?&]showtopic=(\\d+)", RegexOption.IGNORE_CASE)
+            .find(href)?.groupValues?.get(1)
+        if (id.isNullOrBlank() || title.isBlank() || !isForumUrl(href)) return null
+        return ForumTopic(id, title, href)
     }
 
     /** Parses search-result post cards from the 4PDA+ template when available. */
@@ -116,20 +133,25 @@ object ForumHtml {
             (host == "4pda.to" || host.endsWith(".4pda.to"))
     }
 
-    fun topics(document: Document): List<ForumTopic> =
-        document.select("a[href*='showtopic=']")
-            .mapNotNull { link ->
+    fun topics(document: Document): List<ForumTopic> {
+        // TopicsParser uses div.topic_title links for actual topic rows.
+        val titleLinks = document.select("div.topic_title a[href*='showtopic=']")
+        val candidates = if (titleLinks.isNotEmpty()) {
+            titleLinks.mapNotNull { topicFromLink(it) }
+        } else {
+            document.select("a[href*='showtopic=']").mapNotNull { link ->
                 val href = link.absUrl("href")
                 val title = link.text().replace(Regex("\\s+"), " ").trim()
                 val id = Regex("[?&]showtopic=(\\d+)").find(href)?.groupValues?.get(1)
                 val navigation = title.isBlank() || title in setOf("+", "»", "...")
                     || title.matches(Regex("\\d+"))
-                if (id.isNullOrBlank() || navigation || !href.startsWith("https://4pda.to/")) null
+                if (id.isNullOrBlank() || navigation || !isForumUrl(href)) null
                 else ForumTopic(id, title, href)
             }
-            .groupBy { it.id }
-            .values
+        }
+        return candidates.groupBy { it.id }.values
             .mapNotNull { it.maxByOrNull { topic -> topic.title.length } }
+    }
 
     /**
      * Supports both legacy IP.Board markup and the newer 4PDA post layout.
