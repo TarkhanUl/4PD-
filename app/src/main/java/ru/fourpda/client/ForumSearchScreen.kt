@@ -8,36 +8,75 @@ import androidx.compose.ui.unit.dp
 import ru.fourpda.client.data.ForumSearchUrl
 
 @Composable
-fun ForumSearchScreen(modifier: Modifier = Modifier, onOpenSearch: (String) -> Unit) {
+fun ForumSearchScreen(
+    modifier: Modifier = Modifier,
+    currentUrl: String,
+    onOpenSearch: (String) -> Unit
+) {
     var query by remember { mutableStateOf("") }
-    var validationError by remember { mutableStateOf<String?>(null) }
+    var author by remember { mutableStateOf("") }
+    var scope by remember(currentUrl) { mutableStateOf(ForumSearchUrl.detectScope(currentUrl)) }
+    var source by remember { mutableStateOf("all") }
+    var result by remember { mutableStateOf("topics") }
+    var sort by remember { mutableStateOf("rel") }
+    var error by remember { mutableStateOf<String?>(null) }
 
-    Column(modifier.fillMaxSize().padding(16.dp)) {
-        Text("Поиск по форуму", style = MaterialTheme.typography.titleLarge)
-        Text(
-            "Поиск откроется на сайте 4PDA внутри приложения.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Поиск", style = MaterialTheme.typography.headlineSmall)
+        OutlinedTextField(
+            value = query, onValueChange = { query = it; error = null },
+            modifier = Modifier.fillMaxWidth(), label = { Text("Что ищем") },
+            placeholder = { Text("Название, приложение, ошибка…") }, singleLine = true
         )
         OutlinedTextField(
-            value = query,
-            onValueChange = { query = it; validationError = null },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Ключевые слова") },
-            singleLine = true
+            value = author, onValueChange = { author = it },
+            modifier = Modifier.fillMaxWidth(), label = { Text("Автор (необязательно)") }, singleLine = true
         )
-        validationError?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+
+        Text("Где искать", style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = scope == "all", onClick = { scope = "all" }, label = { Text("Везде") })
+            FilterChip(
+                selected = scope == "topic", onClick = { scope = "topic" },
+                enabled = ForumSearchUrl.contextId(currentUrl, "topic") != null,
+                label = { Text("В теме") }
+            )
+            FilterChip(
+                selected = scope == "forum", onClick = { scope = "forum" },
+                enabled = ForumSearchUrl.contextId(currentUrl, "forum") != null,
+                label = { Text("В разделе") }
+            )
         }
+
+        Text("Искать", style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = source == "all", onClick = { source = "all" }, label = { Text("Везде") })
+            FilterChip(selected = source == "tit", onClick = { source = "tit" }, label = { Text("В заголовках") })
+            FilterChip(selected = source == "pst", onClick = { source = "pst" }, label = { Text("В сообщениях") })
+        }
+
+        Text("Показывать", style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = result == "topics", onClick = { result = "topics" }, label = { Text("Темы") })
+            FilterChip(selected = result == "posts", onClick = { result = "posts" }, label = { Text("Сообщения") })
+        }
+
+        Text("Сортировка", style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = sort == "rel", onClick = { sort = "rel" }, label = { Text("По релевантности") })
+            FilterChip(selected = sort == "dd", onClick = { sort = "dd" }, label = { Text("По дате") })
+        }
+
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button(
             onClick = {
-                runCatching { ForumSearchUrl.forAllForums(query) }
-                    .onSuccess(onOpenSearch)
-                    .onFailure { validationError = it.message ?: "Проверьте запрос" }
+                runCatching {
+                    ForumSearchUrl.build(query, author, scope, currentUrl, source, result, sort)
+                }.onSuccess(onOpenSearch)
+                    .onFailure { error = it.message ?: "Не удалось подготовить поиск" }
             },
-            enabled = query.trim().length >= 3,
-            modifier = Modifier.padding(top = 12.dp)
-        ) { Text("Искать") }
+            enabled = query.trim().length >= 3 || author.trim().length >= 3,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Найти") }
     }
 }
