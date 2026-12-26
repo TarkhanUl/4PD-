@@ -219,7 +219,8 @@ class ForumHtmlTest {
               <div id="topic-wrapper">
                 <div>
                   <div class="post_header">
-                    <span class="inf nick">Автор новой разметки</span>
+                    <a class="inf nick" href="https://4pda.to/forum/index.php?showuser=77">Автор новой разметки</a>
+                    <img class="avatar" src="https://4pda.to/uploads/avatar77.jpg" />
                     <span class="inf post_meta"><span class="date">Сегодня, 14:20</span></span>
                   </div>
                   <div id="post-main-49549047" class="post_body">
@@ -244,6 +245,8 @@ class ForumHtmlTest {
         assertEquals("49549047", posts[0].id)
         assertEquals("Автор новой разметки", posts[0].author)
         assertEquals("Сегодня, 14:20", posts[0].date)
+        assertEquals("https://4pda.to/forum/index.php?showuser=77", posts[0].profileUrl)
+        assertEquals("https://4pda.to/uploads/avatar77.jpg", posts[0].avatarUrl)
         assertTrue(posts[0].contentHtml.contains("Сообщение из актуальной разметки 4PDA"))
         assertEquals("49552744", posts[1].id)
         assertEquals("Второй автор", posts[1].author)
