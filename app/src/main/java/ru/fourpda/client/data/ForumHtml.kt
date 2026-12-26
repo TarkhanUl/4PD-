@@ -195,6 +195,36 @@ object ForumHtml {
             if (modernPosts.isNotEmpty()) return modernPosts
         }
 
+        // Current 4PDA topic markup can expose each message body itself as
+        // div.post_body#post-main-<id>, without any .post_container wrapper.
+        // The immediate parent is the per-post metadata scope; the next ancestor
+        // may wrap the entire topic, so do not search beyond the immediate parent.
+        val standaloneBodies = document.select("div.post_body[id^=post-main-]")
+        if (standaloneBodies.isNotEmpty()) {
+            val parsedBodies = standaloneBodies.mapNotNull { body ->
+                val id = body.id().removePrefix("post-main-").takeIf { it.isNotBlank() }
+                    ?: return@mapNotNull null
+                val postRoot = body.parent() ?: body
+                val safeHtml = Jsoup.clean(body.html(), document.baseUri(), postSafelist).trim()
+                if (Jsoup.parse(safeHtml).text().isBlank()) return@mapNotNull null
+
+                val author = firstText(
+                    postRoot, ".post_header .inf.nick", ".post_header .nick",
+                    ".nick b", ".nick", ".author", ".username", "[id^=post-member-] a"
+                ).ifBlank { "Пользователь" }
+                val date = firstText(
+                    postRoot, ".post_header .post_meta .date", ".post_meta .date",
+                    ".post_date", ".date", "time"
+                )
+                val url = postRoot.selectFirst(
+                    "a[href*='findpost'], a[href*='&p='], a[href*='?p=']"
+                )?.absUrl("href").orEmpty()
+
+                ForumPost(id, author, date, safeHtml, url)
+            }.distinctBy { it.id }
+            if (parsedBodies.isNotEmpty()) return parsedBodies
+        }
+
         // Some legacy topic pages contain modern wrapper elements but keep the actual
         // message body in the older IP.Board structure. Do not stop on an empty modern parse.
         val containers = document.select("div[id^=post_id_], .post_block, div.post")
