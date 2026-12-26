@@ -60,22 +60,30 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
     var showWebsite by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    fun parseCurrentPage(view: WebView) {
+    fun parseCurrentPage(view: WebView, attempt: Int = 0) {
         val pageUrl = view.url ?: currentUrl
         if (!isAllowedForumUrl(pageUrl)) return
         parsingPage = true
         view.evaluateJavascript("(function(){return document.documentElement.outerHTML;})()") { encoded ->
             if (encoded.isNullOrBlank() || encoded == "null") {
-                parsedPage = null
-                parsingPage = false
-                showWebsite = true
+                if (attempt < 3) {
+                    view.postDelayed({ if (view.url == pageUrl) parseCurrentPage(view, attempt + 1) }, 700L)
+                } else {
+                    parsedPage = null
+                    parsingPage = false
+                    showWebsite = true
+                }
                 return@evaluateJavascript
             }
             val html = runCatching { JSONArray("[$encoded]").getString(0) }.getOrNull()
             if (html.isNullOrBlank()) {
-                parsedPage = null
-                parsingPage = false
-                showWebsite = true
+                if (attempt < 3) {
+                    view.postDelayed({ if (view.url == pageUrl) parseCurrentPage(view, attempt + 1) }, 700L)
+                } else {
+                    parsedPage = null
+                    parsingPage = false
+                    showWebsite = true
+                }
                 return@evaluateJavascript
             }
             scope.launch {
@@ -103,9 +111,14 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                         )
                     }.getOrNull()
                 }
-                parsedPage = result?.takeIf { it.hasContent }
-                showWebsite = parsedPage == null
-                parsingPage = false
+                val nativePage = result?.takeIf { it.hasContent }
+                if (nativePage == null && attempt < 3 && view.url == pageUrl) {
+                    view.postDelayed({ if (view.url == pageUrl) parseCurrentPage(view, attempt + 1) }, 700L)
+                } else {
+                    parsedPage = nativePage
+                    showWebsite = nativePage == null
+                    parsingPage = false
+                }
             }
         }
     }
