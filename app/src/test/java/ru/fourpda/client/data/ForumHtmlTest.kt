@@ -64,16 +64,21 @@ class ForumHtmlTest {
         assertEquals("321", posts.single().id)
         assertEquals("Автор теста", posts.single().author)
         assertEquals("Сегодня, 12:30", posts.single().date)
-        assertEquals("Первый абзац Второй абзац", posts.single().content)
+        assertTrue(posts.single().contentHtml.contains("<p>Первый абзац</p>"))
+        assertTrue(posts.single().contentHtml.contains("<p>Второй абзац</p>"))
         assertTrue(posts.single().url.contains("p=321"))
     }
 
     @Test
-    fun postsReturnEmptyListWhenMarkupHasNoRecognizedPostBody() {
+    fun postHtmlKeepsSafeFormattingAndRemovesScript() {
         val document = Jsoup.parse(
-            """<div class="post_block" id="post_id_999"><p>Обычный текст</p></div>"""
+            """<div class="post_block" id="post_id_999"><div class="post_body"><p><strong>Важно</strong></p><script>alert(1)</script><a href="javascript:alert(2)">опасная ссылка</a><table><tr><td>ячейка</td></tr></table></div></div>"""
         )
 
-        assertTrue(ForumHtml.posts(document).isEmpty())
+        val post = ForumHtml.posts(document).single()
+        assertTrue(post.contentHtml.contains("<strong>Важно</strong>"))
+        assertTrue(post.contentHtml.contains("<table>"))
+        assertTrue(!post.contentHtml.contains("<script"))
+        assertTrue(!post.contentHtml.contains("javascript:"))
     }
 }
