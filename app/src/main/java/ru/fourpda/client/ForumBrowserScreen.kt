@@ -50,7 +50,7 @@ private data class ParsedForumPage(
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifier) {
+internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifier, onUrlChanged: (String) -> Unit = {}) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var loading by remember { mutableStateOf(true) }
     var parsingPage by remember { mutableStateOf(false) }
@@ -87,8 +87,8 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                         ParsedForumPage(
                             title = ForumHtml.pageTitle(document),
                             sections = if (!sectionPage && !topicPage) ForumHtml.sections(document) else emptyList(),
-                            topics = if (sectionPage || pageUrl.contains("act=search")) ForumHtml.topics(document) else emptyList(),
-                            posts = if (topicPage) ForumHtml.posts(document) else emptyList()
+                            topics = if (sectionPage || (pageUrl.contains("act=search") && !pageUrl.contains("result=posts"))) ForumHtml.topics(document) else emptyList(),
+                            posts = if (topicPage || (pageUrl.contains("act=search") && pageUrl.contains("result=posts"))) ForumHtml.posts(document) else emptyList()
                         )
                     }.getOrNull()
                 }
@@ -146,13 +146,14 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                             pageError = null
                             parsedPage = null
                             showWebsite = false
-                            if (url != null && isAllowedForumUrl(url)) currentUrl = url
+                            if (url != null && isAllowedForumUrl(url)) { currentUrl = url; onUrlChanged(url) }
                         }
 
                         override fun onPageFinished(view: WebView?, url: String?) {
                             loading = false
                             if (url != null && isAllowedForumUrl(url)) {
                                 currentUrl = url
+                                onUrlChanged(url)
                                 view?.let(::parseCurrentPage)
                             }
                         }
