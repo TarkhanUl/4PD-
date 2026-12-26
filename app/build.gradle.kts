@@ -7,7 +7,8 @@ android {
     namespace = "ru.fourpda.client"
     compileSdk = 35
     defaultConfig {
-        applicationId = "ru.fourpda.client"
+        // Keep this package distinct from the official client (ru.fourpda.client).
+        applicationId = "ru.tarkhanul.fourpda"
         minSdk = 21
         targetSdk = 35
         versionCode = 1
