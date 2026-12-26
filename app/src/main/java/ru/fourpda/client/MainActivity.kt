@@ -76,21 +76,21 @@ private fun ForumScreen(modifier: Modifier = Modifier) {
     var sections by remember { mutableStateOf<List<ForumSection>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var reloadKey by remember { mutableIntStateOf(0) }
     val history = remember { mutableStateListOf<Pair<String, String>>() }
 
-    suspend fun load(url: String) {
+    LaunchedEffect(currentUrl, reloadKey) {
         loading = true
         error = null
         try {
             val result = withContext(Dispatchers.IO) {
-                val document = client.getDocument(url)
+                val document = client.getDocument(currentUrl)
                 ForumHtml.pageTitle(document) to ForumHtml.sections(document)
             }
             currentTitle = result.first
             sections = result.second
-            currentUrl = url
             if (sections.isEmpty()) {
-                error = "Не удалось найти подразделы на этой странице. Возможно, раздел содержит темы, а не подразделы."
+                error = "На этой странице пока не найдены подразделы. Просмотр списка тем добавим следующим этапом."
             }
         } catch (exception: Exception) {
             error = exception.message ?: "Не удалось загрузить форум"
@@ -98,8 +98,6 @@ private fun ForumScreen(modifier: Modifier = Modifier) {
             loading = false
         }
     }
-
-    LaunchedEffect(Unit) { load(currentUrl) }
 
     BackHandler(enabled = history.isNotEmpty()) {
         val previous = history.removeAt(history.lastIndex)
@@ -125,10 +123,6 @@ private fun ForumScreen(modifier: Modifier = Modifier) {
             )
         }
 
-        LaunchedEffect(currentUrl) {
-            if (!loading && sections.isEmpty() && error == null) load(currentUrl)
-        }
-
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
@@ -138,7 +132,7 @@ private fun ForumScreen(modifier: Modifier = Modifier) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(error!!, style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = { /* LaunchedEffect below retries through key change */ }) {
+                Button(onClick = { reloadKey++ }, modifier = Modifier.padding(top = 12.dp)) {
                     Text("Повторить")
                 }
             }
@@ -151,7 +145,6 @@ private fun ForumScreen(modifier: Modifier = Modifier) {
                         onClick = {
                             history.add(currentUrl to currentTitle)
                             currentUrl = section.url
-                            loading = true
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
