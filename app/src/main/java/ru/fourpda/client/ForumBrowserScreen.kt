@@ -350,13 +350,16 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                                                 }
                                             }
                                         }
-                                        ForumPostContent(post.contentHtml) { target ->
-                                            if (isAllowedForumUrl(target)) {
-                                                parsedPage = null
-                                                loading = true
-                                                webView?.loadUrl(target)
+                                        ForumPostContent(
+                                            html = post.contentHtml,
+                                            onLinkClick = { target ->
+                                                if (isAllowedForumUrl(target)) {
+                                                    parsedPage = null
+                                                    loading = true
+                                                    webView?.loadUrl(target)
+                                                }
                                             }
-                                        }
+                                        )
                                     }
                                 }
                             }
