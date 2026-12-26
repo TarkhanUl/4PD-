@@ -70,7 +70,7 @@ fun ForumSearchScreen(
                             results = withContext(Dispatchers.IO) {
                                 val encoded = URLEncoder.encode(term, StandardCharsets.UTF_8.name())
                                 val document = client.getDocument(
-                                    "forum/index.php?act=search&query=$encoded&source=all&subforums=1"
+                                    "forum/index.php?act=search&source=all&forums=all&subforums=1&query=$encoded"
                                 )
                                 ForumHtml.topics(document)
                             }
