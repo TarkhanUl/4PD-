@@ -149,8 +149,10 @@ private fun FourPdaApp() {
                         onUrlChanged = { url ->
                             val isNewsLanding = url.startsWith("https://4pda.to/news/")
                             if (loginInProgress && isNewsLanding) {
+                                // Авторизация могла вернуть на главную новостей.
+                                // Не подменяем личный профиль адресом панели управления:
+                                // ссылка showuser=... будет обнаружена отдельно из шапки страницы.
                                 loginInProgress = false
-                                profileUrl = profileHomeUrl
                             } else if (url.contains("act=UserCP") || url.contains("showuser=")) {
                                 loginInProgress = false
                                 profileUrl = url
