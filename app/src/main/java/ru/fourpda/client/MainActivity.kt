@@ -70,11 +70,12 @@ private fun FourPdaApp() {
             }
         ) { padding ->
             when (selected) {
-                1 -> ForumBrowserScreen(initialUrl = forumStartUrl, modifier = Modifier.padding(padding))
+                1 -> ForumBrowserScreen(initialUrl = forumStartUrl, modifier = Modifier.padding(padding), onUrlChanged = { forumStartUrl = it })
                 2 -> ForumSearchScreen(
                     modifier = Modifier.padding(padding),
+                    currentUrl = forumStartUrl,
                     onOpenSearch = { url ->
-                        forumStartUrl = "https://4pda.to/" + url.trimStart('/')
+                        forumStartUrl = url
                         selected = 1
                     }
                 )
