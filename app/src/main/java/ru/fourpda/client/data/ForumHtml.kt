@@ -8,6 +8,12 @@ data class ForumSection(
     val url: String
 )
 
+data class ForumTopic(
+    val id: String,
+    val title: String,
+    val url: String
+)
+
 object ForumHtml {
     fun pageTitle(document: Document): String =
         document.title().ifBlank { "Форум 4PDA" }
@@ -27,6 +33,27 @@ object ForumHtml {
             .filter { it.url.startsWith("https://4pda.to/") }
             .groupBy { it.id }
             .values
-            .map { matches -> matches.maxByOrNull { it.title.length }!! }
+            .mapNotNull { matches -> matches.maxByOrNull { it.title.length } }
+    }
+
+    fun topics(document: Document): List<ForumTopic> {
+        return document.select("a[href*='showtopic=']")
+            .mapNotNull { link ->
+                val href = link.absUrl("href")
+                val title = link.text().replace(Regex("\\s+"), " ").trim()
+                val id = Regex("[?&]showtopic=(\\d+)").find(href)?.groupValues?.get(1)
+                val isNavigationLabel = title.isBlank() ||
+                    title == "+" || title == "»" || title == "..." ||
+                    title.matches(Regex("\\d+"))
+                if (id.isNullOrBlank() || isNavigationLabel ||
+                    !href.startsWith("https://4pda.to/")) {
+                    null
+                } else {
+                    ForumTopic(id, title, href)
+                }
+            }
+            .groupBy { it.id }
+            .values
+            .mapNotNull { matches -> matches.maxByOrNull { it.title.length } }
     }
 }
