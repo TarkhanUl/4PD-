@@ -154,6 +154,38 @@ class ForumHtmlTest {
     }
 
     @Test
+    fun topicPostsParseModern4pdaPostContainerMarkup() {
+        val document = Jsoup.parse(
+            """
+            <body id="topic">
+              <div class="post_container" data-post-id="456">
+                <div class="post_header">
+                  <div class="header_wrapper">
+                    <span class="inf nick">Автор темы</span>
+                    <span class="inf post_meta"><span class="date">Сегодня, 10:15</span></span>
+                  </div>
+                </div>
+                <div class="post_body"><div class="postcolor"><p>Текст сообщения</p></div></div>
+                <div class="post_footer"></div>
+              </div>
+              <div class="post_container topic_hat_entry" data-post-id="999">
+                <div class="post_body">Шапка темы, не сообщение</div>
+              </div>
+            </body>
+            """.trimIndent(),
+            "https://4pda.to/forum/index.php?showtopic=123"
+        )
+
+        val posts = ForumHtml.posts(document)
+
+        assertEquals(1, posts.size)
+        assertEquals("456", posts.single().id)
+        assertEquals("Автор темы", posts.single().author)
+        assertEquals("Сегодня, 10:15", posts.single().date)
+        assertTrue(posts.single().contentHtml.contains("Текст сообщения"))
+    }
+
+    @Test
     fun postHtmlKeepsSafeFormattingAndRemovesScript() {
         val document = Jsoup.parse(
             """<div class="post_block" id="post_id_999"><div class="post_body"><p><strong>Важно</strong></p><script>alert(1)</script><a href="javascript:alert(2)">опасная ссылка</a><table><tr><td>ячейка</td></tr></table></div></div>"""
