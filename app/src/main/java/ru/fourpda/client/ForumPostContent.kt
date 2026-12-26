@@ -8,12 +8,14 @@ import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
 @Composable
 internal fun ForumPostContent(html: String, modifier: Modifier = Modifier, onLinkClick: (String) -> Unit = {}) {
+    val currentOnLinkClick = rememberUpdatedState(onLinkClick)
     AndroidView(
         modifier = modifier.fillMaxWidth().heightIn(min = 36.dp, max = 1600.dp),
         factory = { context ->
@@ -31,9 +33,10 @@ internal fun ForumPostContent(html: String, modifier: Modifier = Modifier, onLin
                         view: WebView?,
                         request: WebResourceRequest?
                     ): Boolean {
-                        val target = request?.url?.toString().orEmpty()
-                        if (target.startsWith("https://4pda.to/") || target.startsWith("https://www.4pda.to/")) {
-                            onLinkClick(target)
+                        val targetUri = request?.url
+                        val host = targetUri?.host?.lowercase().orEmpty()
+                        if (targetUri?.scheme == "https" && (host == "4pda.to" || host.endsWith(".4pda.to"))) {
+                            currentOnLinkClick.value(targetUri.toString())
                         }
                         return true
                     }
