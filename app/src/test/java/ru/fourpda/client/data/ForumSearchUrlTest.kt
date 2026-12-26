@@ -24,7 +24,7 @@ class ForumSearchUrlTest {
         assert(url.contains("sort=dd"))
         assert(url.contains("source=pst"))
         assert(url.contains("username=Tester"))
-        assert(url.contains("topics=12345"))
+        assert(url.contains("topics=12345")) { "Generated URL: $url" }
     }
 
     @Test
