@@ -186,6 +186,32 @@ class ForumHtmlTest {
     }
 
     @Test
+    fun topicPostsFallBackToLegacyMarkupWhenModernContainersHaveNoBody() {
+        val document = Jsoup.parse(
+            """
+            <body id="topic">
+              <div class="post_container" data-post-id="456">
+                <div class="post_header"><span class="nick">Обёртка без тела</span></div>
+              </div>
+              <div class="post_block" id="post_id_789">
+                <span class="author">Автор старой темы</span>
+                <time class="post_date">12.05.16, 09:35</time>
+                <div class="post_body"><p>Сообщение в старом формате</p></div>
+              </div>
+            </body>
+            """.trimIndent(),
+            "https://4pda.to/forum/index.php?showtopic=744977"
+        )
+
+        val posts = ForumHtml.posts(document)
+
+        assertEquals(1, posts.size)
+        assertEquals("789", posts.single().id)
+        assertEquals("Автор старой темы", posts.single().author)
+        assertTrue(posts.single().contentHtml.contains("Сообщение в старом формате"))
+    }
+
+    @Test
     fun postHtmlKeepsSafeFormattingAndRemovesScript() {
         val document = Jsoup.parse(
             """<div class="post_block" id="post_id_999"><div class="post_body"><p><strong>Важно</strong></p><script>alert(1)</script><a href="javascript:alert(2)">опасная ссылка</a><table><tr><td>ячейка</td></tr></table></div></div>"""
