@@ -49,6 +49,9 @@ private fun FourPdaApp() {
     )
     var selected by remember { mutableIntStateOf(1) }
     var forumStartUrl by remember { mutableStateOf("https://4pda.to/forum/index.php") }
+    var feedUrl by remember { mutableStateOf("https://4pda.to/") }
+    var qmsUrl by remember { mutableStateOf("https://4pda.to/forum/index.php?act=qms") }
+    var profileUrl by remember { mutableStateOf("https://4pda.to/forum/index.php?act=idx") }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = androidx.compose.ui.graphics.Color(0xFF64B5F6),
@@ -70,7 +73,16 @@ private fun FourPdaApp() {
             }
         ) { padding ->
             when (selected) {
-                1 -> ForumBrowserScreen(initialUrl = forumStartUrl, modifier = Modifier.padding(padding), onUrlChanged = { forumStartUrl = it })
+                0 -> ForumBrowserScreen(
+                    initialUrl = feedUrl,
+                    modifier = Modifier.padding(padding),
+                    onUrlChanged = { feedUrl = it }
+                )
+                1 -> ForumBrowserScreen(
+                    initialUrl = forumStartUrl,
+                    modifier = Modifier.padding(padding),
+                    onUrlChanged = { forumStartUrl = it }
+                )
                 2 -> ForumSearchScreen(
                     modifier = Modifier.padding(padding),
                     currentUrl = forumStartUrl,
@@ -79,7 +91,16 @@ private fun FourPdaApp() {
                         selected = 1
                     }
                 )
-                else -> PlaceholderScreen(labels[selected], Modifier.padding(padding))
+                3 -> ForumBrowserScreen(
+                    initialUrl = qmsUrl,
+                    modifier = Modifier.padding(padding),
+                    onUrlChanged = { qmsUrl = it }
+                )
+                else -> ForumBrowserScreen(
+                    initialUrl = profileUrl,
+                    modifier = Modifier.padding(padding),
+                    onUrlChanged = { profileUrl = it }
+                )
             }
         }
     }
