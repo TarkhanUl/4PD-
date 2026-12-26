@@ -24,6 +24,7 @@ import ru.fourpda.client.data.ForumHttpClient
 import ru.fourpda.client.data.ForumHtml
 import ru.fourpda.client.data.ForumSection
 import ru.fourpda.client.data.ForumTopic
+import ru.fourpda.client.data.ForumPost
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -76,6 +77,7 @@ private fun ForumScreen(modifier: Modifier = Modifier) {
     var currentTitle by remember { mutableStateOf("Форум") }
     var sections by remember { mutableStateOf<List<ForumSection>>(emptyList()) }
     var topics by remember { mutableStateOf<List<ForumTopic>>(emptyList()) }
+    var posts by remember { mutableStateOf<List<ForumPost>>(emptyList()) }
     var isTopicPage by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -90,22 +92,25 @@ private fun ForumScreen(modifier: Modifier = Modifier) {
                 val document = client.getDocument(currentUrl)
                 val topicPage = currentUrl.contains("showtopic=")
                 val sectionPage = currentUrl.contains("showforum=")
-                Triple(
+                arrayOf(
                     ForumHtml.pageTitle(document),
-                    if (!sectionPage && !topicPage) ForumHtml.sections(document) else emptyList(),
-                    if (sectionPage) ForumHtml.topics(document) else emptyList()
+                    ForumHtml.sections(document),
+                    ForumHtml.topics(document),
+                    ForumHtml.posts(document)
                 ) to topicPage
             }
-            currentTitle = result.first.first
-            sections = result.first.second
-            topics = result.first.third
+            currentTitle = result.first[0] as String
+            sections = if (currentUrl.contains("showforum=")) emptyList() else result.first[1] as List<ForumSection>
+            topics = if (currentUrl.contains("showforum=")) result.first[2] as List<ForumTopic> else emptyList()
+            posts = if (result.second) result.first[3] as List<ForumPost> else emptyList()
             isTopicPage = result.second
 
-            if (!isTopicPage && sections.isEmpty() && topics.isEmpty()) {
-                error = if (currentUrl.contains("showforum=")) {
-                    "Не удалось найти темы на этой странице. Возможно, изменилась разметка форума."
-                } else {
-                    "Не удалось найти разделы форума."
+            if ((!isTopicPage && sections.isEmpty() && topics.isEmpty()) ||
+                (isTopicPage && posts.isEmpty())) {
+                error = when {
+                    isTopicPage -> "Не удалось распознать сообщения. Возможно, изменилась разметка форума."
+                    currentUrl.contains("showforum=") -> "Не удалось найти темы на этой странице. Возможно, изменилась разметка форума."
+                    else -> "Не удалось найти разделы форума."
                 }
             }
         } catch (exception: Exception) {
@@ -152,14 +157,28 @@ private fun ForumScreen(modifier: Modifier = Modifier) {
                     Text("Повторить")
                 }
             }
-            isTopicPage -> Box(
-                Modifier.fillMaxSize().padding(24.dp),
-                contentAlignment = Alignment.Center
+            isTopicPage -> LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 20.dp)
             ) {
-                Text(
-                    "Тема открывается. Отображение сообщений, цитат и вложений — следующий этап разработки.",
-                    style = MaterialTheme.typography.bodyLarge
-                )
+                items(posts, key = { "post-${it.id}" }) { post ->
+                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                            Text(post.author, style = MaterialTheme.typography.titleMedium)
+                            if (post.date.isNotBlank()) {
+                                Text(
+                                    post.date,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 3.dp, bottom = 10.dp)
+                                )
+                            } else {
+                                Spacer(Modifier.height(8.dp))
+                            }
+                            Text(post.content, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
             }
             else -> LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
