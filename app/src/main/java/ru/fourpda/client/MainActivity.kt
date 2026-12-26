@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import ru.fourpda.client.data.ForumHttpClient
 import ru.fourpda.client.data.ForumHtml
 import ru.fourpda.client.data.ForumSection
+import ru.fourpda.client.data.ForumTopic
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,6 +75,8 @@ private fun ForumScreen(modifier: Modifier = Modifier) {
     var currentUrl by remember { mutableStateOf("https://4pda.to/forum/index.php") }
     var currentTitle by remember { mutableStateOf("Форум") }
     var sections by remember { mutableStateOf<List<ForumSection>>(emptyList()) }
+    var topics by remember { mutableStateOf<List<ForumTopic>>(emptyList()) }
+    var isTopicPage by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
@@ -85,12 +88,25 @@ private fun ForumScreen(modifier: Modifier = Modifier) {
         try {
             val result = withContext(Dispatchers.IO) {
                 val document = client.getDocument(currentUrl)
-                ForumHtml.pageTitle(document) to ForumHtml.sections(document)
+                val topicPage = currentUrl.contains("showtopic=")
+                val sectionPage = currentUrl.contains("showforum=")
+                Triple(
+                    ForumHtml.pageTitle(document),
+                    if (!sectionPage && !topicPage) ForumHtml.sections(document) else emptyList(),
+                    if (sectionPage) ForumHtml.topics(document) else emptyList()
+                ) to topicPage
             }
-            currentTitle = result.first
-            sections = result.second
-            if (sections.isEmpty()) {
-                error = "На этой странице пока не найдены подразделы. Просмотр списка тем добавим следующим этапом."
+            currentTitle = result.first.first
+            sections = result.first.second
+            topics = result.first.third
+            isTopicPage = result.second
+
+            if (!isTopicPage && sections.isEmpty() && topics.isEmpty()) {
+                error = if (currentUrl.contains("showforum=")) {
+                    "Не удалось найти темы на этой странице. Возможно, изменилась разметка форума."
+                } else {
+                    "Не удалось найти разделы форума."
+                }
             }
         } catch (exception: Exception) {
             error = exception.message ?: "Не удалось загрузить форум"
@@ -136,25 +152,55 @@ private fun ForumScreen(modifier: Modifier = Modifier) {
                     Text("Повторить")
                 }
             }
+            isTopicPage -> Box(
+                Modifier.fillMaxSize().padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "Тема открывается. Отображение сообщений, цитат и вложений — следующий этап разработки.",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
             else -> LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                items(sections, key = { it.id }) { section ->
-                    ElevatedCard(
-                        onClick = {
-                            history.add(currentUrl to currentTitle)
-                            currentUrl = section.url
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                if (sections.isNotEmpty()) {
+                    items(sections, key = { "section-${it.id}" }) { section ->
+                        ElevatedCard(
+                            onClick = {
+                                history.add(currentUrl to currentTitle)
+                                currentUrl = section.url
+                            },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Default.Forum, contentDescription = null)
-                            Spacer(Modifier.width(12.dp))
-                            Text(section.title, style = MaterialTheme.typography.titleMedium)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Forum, contentDescription = null)
+                                Spacer(Modifier.width(12.dp))
+                                Text(section.title, style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                    }
+                } else {
+                    items(topics, key = { "topic-${it.id}" }) { topic ->
+                        ElevatedCard(
+                            onClick = {
+                                history.add(currentUrl to currentTitle)
+                                currentUrl = topic.url
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Forum, contentDescription = null)
+                                Spacer(Modifier.width(12.dp))
+                                Text(topic.title, style = MaterialTheme.typography.titleMedium)
+                            }
                         }
                     }
                 }
