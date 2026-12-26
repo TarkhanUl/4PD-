@@ -24,8 +24,6 @@ import kotlinx.coroutines.withContext
 import ru.fourpda.client.data.ForumHtml
 import ru.fourpda.client.data.ForumHttpClient
 import ru.fourpda.client.data.ForumTopic
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 
 @Composable
 fun ForumSearchScreen(
@@ -68,9 +66,8 @@ fun ForumSearchScreen(
                         results = emptyList()
                         try {
                             results = withContext(Dispatchers.IO) {
-                                val encoded = URLEncoder.encode(term, StandardCharsets.UTF_8.name())
                                 val document = client.getDocument(
-                                    "forum/index.php?act=search&source=all&forums=all&subforums=1&query=$encoded"
+                                    ru.fourpda.client.data.ForumSearchUrl.forAllForums(term)
                                 )
                                 ForumHtml.topics(document)
                             }
