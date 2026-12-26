@@ -107,7 +107,8 @@ private fun FourPdaApp() {
                         initialUrl = feedUrl,
                         modifier = if (selected == 0) Modifier.fillMaxSize() else Modifier.size(0.dp),
                         active = selected == 0,
-                        onUrlChanged = { feedUrl = it }
+                        onUrlChanged = { feedUrl = it },
+                        onUserProfileFound = { profileUrl = it }
                     )
                 }
                 if (forumVisited) {
@@ -115,7 +116,8 @@ private fun FourPdaApp() {
                         initialUrl = forumStartUrl,
                         modifier = if (selected == 1) Modifier.fillMaxSize() else Modifier.size(0.dp),
                         active = selected == 1,
-                        onUrlChanged = { forumStartUrl = it }
+                        onUrlChanged = { forumStartUrl = it },
+                        onUserProfileFound = { profileUrl = it }
                     )
                 }
                 if (searchVisited) {
@@ -134,7 +136,8 @@ private fun FourPdaApp() {
                         initialUrl = qmsUrl,
                         modifier = if (selected == 3) Modifier.fillMaxSize() else Modifier.size(0.dp),
                         active = selected == 3,
-                        onUrlChanged = { qmsUrl = it }
+                        onUrlChanged = { qmsUrl = it },
+                        onUserProfileFound = { profileUrl = it }
                     )
                 }
                 if (profileVisited) {
@@ -142,6 +145,7 @@ private fun FourPdaApp() {
                         initialUrl = profileUrl,
                         modifier = if (selected == 4) Modifier.fillMaxSize() else Modifier.size(0.dp),
                         active = selected == 4,
+                        onUserProfileFound = { profileUrl = it },
                         onUrlChanged = { url ->
                             val isNewsLanding = url.startsWith("https://4pda.to/news/")
                             if (loginInProgress && isNewsLanding) {
