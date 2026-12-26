@@ -59,7 +59,7 @@ private data class ParsedForumPage(
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifier, onUrlChanged: (String) -> Unit = {}) {
+internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifier, active: Boolean = true, onUrlChanged: (String) -> Unit = {}) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var loading by remember { mutableStateOf(true) }
     var parsingPage by remember { mutableStateOf(false) }
@@ -141,12 +141,7 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
         }
     }
 
-    BackHandler(enabled = webView?.canGoBack() == true && !showWebsite) {
-        webView?.goBack()
-        parsedPage = null
-        loading = true
-    }
-    BackHandler(enabled = webView?.canGoBack() == true && showWebsite) {
+    BackHandler(enabled = active && webView?.canGoBack() == true) {
         webView?.goBack()
         parsedPage = null
         loading = true
