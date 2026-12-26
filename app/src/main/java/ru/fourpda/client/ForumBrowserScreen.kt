@@ -13,6 +13,8 @@ import android.webkit.WebViewClient
 import android.net.http.SslError
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -66,6 +68,7 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
     var parsedPage by remember { mutableStateOf<ParsedForumPage?>(null) }
     var showWebsite by remember { mutableStateOf(false) }
     var diagnosticReport by remember { mutableStateOf<String?>(null) }
+    var diagnosticsExpanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
 
@@ -394,25 +397,45 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
         diagnosticReport?.let { report ->
             if (!loading && !parsingPage && parsedPage == null && pageError == null) {
                 Surface(
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
                     color = MaterialTheme.colorScheme.surface,
                     shape = MaterialTheme.shapes.medium,
                     tonalElevation = 6.dp
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                    if (diagnosticsExpanded) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(12.dp)
                         ) {
-                            Text("Диагностика", style = MaterialTheme.typography.titleSmall)
-                            TextButton(onClick = {
-                                clipboardManager.setText(AnnotatedString(report))
-                            }) {
-                                Text("Копировать лог")
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Диагностика", style = MaterialTheme.typography.titleSmall)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = {
+                                        clipboardManager.setText(AnnotatedString(report))
+                                    }) {
+                                        Text("Копировать лог")
+                                    }
+                                    TextButton(onClick = { diagnosticsExpanded = false }) {
+                                        Text("Свернуть")
+                                    }
+                                }
                             }
+                            Text(
+                                report,
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp).verticalScroll(rememberScrollState()),
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
-                        Text(report, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        TextButton(
+                            onClick = { diagnosticsExpanded = true },
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        ) {
+                            Text("Диагностика · развернуть")
+                        }
                     }
                 }
             }
