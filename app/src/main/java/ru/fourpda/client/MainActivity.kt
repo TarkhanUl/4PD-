@@ -26,6 +26,14 @@ import ru.fourpda.client.data.ForumSection
 import ru.fourpda.client.data.ForumTopic
 import ru.fourpda.client.data.ForumPost
 
+private data class ForumLoadResult(
+    val title: String,
+    val sections: List<ForumSection>,
+    val topics: List<ForumTopic>,
+    val posts: List<ForumPost>,
+    val isTopicPage: Boolean
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -92,18 +100,20 @@ private fun ForumScreen(modifier: Modifier = Modifier) {
                 val document = client.getDocument(currentUrl)
                 val topicPage = currentUrl.contains("showtopic=")
                 val sectionPage = currentUrl.contains("showforum=")
-                arrayOf(
-                    ForumHtml.pageTitle(document),
-                    ForumHtml.sections(document),
-                    ForumHtml.topics(document),
-                    ForumHtml.posts(document)
-                ) to topicPage
+                ForumLoadResult(
+                    title = ForumHtml.pageTitle(document),
+                    sections = if (!sectionPage && !topicPage) ForumHtml.sections(document) else emptyList(),
+                    topics = if (sectionPage) ForumHtml.topics(document) else emptyList(),
+                    posts = if (topicPage) ForumHtml.posts(document) else emptyList(),
+                    isTopicPage = topicPage
+                )
             }
-            currentTitle = result.first[0] as String
-            sections = if (currentUrl.contains("showforum=")) emptyList() else result.first[1] as List<ForumSection>
-            topics = if (currentUrl.contains("showforum=")) result.first[2] as List<ForumTopic> else emptyList()
-            posts = if (result.second) result.first[3] as List<ForumPost> else emptyList()
-            isTopicPage = result.second
+
+            currentTitle = result.title
+            sections = result.sections
+            topics = result.topics
+            posts = result.posts
+            isTopicPage = result.isTopicPage
 
             if ((!isTopicPage && sections.isEmpty() && topics.isEmpty()) ||
                 (isTopicPage && posts.isEmpty())) {
