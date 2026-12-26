@@ -59,7 +59,7 @@ private data class ParsedForumPage(
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifier, active: Boolean = true, onUrlChanged: (String) -> Unit = {}) {
+internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifier, active: Boolean = true, onUrlChanged: (String) -> Unit = {}, onUserProfileFound: (String) -> Unit = {}) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var loading by remember { mutableStateOf(true) }
     var parsingPage by remember { mutableStateOf(false) }
@@ -71,6 +71,7 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
     var diagnosticsExpanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
+    val currentOnUserProfileFound = rememberUpdatedState(onUserProfileFound)
 
     fun parseCurrentPage(view: WebView, attempt: Int = 0) {
         val pageUrl = view.url ?: currentUrl
@@ -92,6 +93,10 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                 return@evaluateJavascript
             }
             val payload = runCatching { JSONObject(JSONArray("[$encoded]").getString(0)) }.getOrNull()
+            val discoveredProfile = payload?.optString("currentUserProfileUrl").orEmpty()
+            if (discoveredProfile.isNotBlank() && isAllowedForumUrl(discoveredProfile) && discoveredProfile.contains("showuser=")) {
+                currentOnUserProfileFound.value(discoveredProfile)
+            }
             val html = payload?.optString("html")
             if (html.isNullOrBlank()) {
                 if (attempt < 3) {
