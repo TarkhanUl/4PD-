@@ -12,7 +12,9 @@ data class ForumPost(
     val author: String,
     val date: String,
     val contentHtml: String,
-    val url: String
+    val url: String,
+    val profileUrl: String = "",
+    val avatarUrl: String = ""
 )
 
 object ForumHtml {
@@ -102,7 +104,9 @@ object ForumHtml {
                         .ifBlank { card.attr("data-nick").ifBlank { "Пользователь" } },
                     date = firstText(card, ".post_meta .date", ".date", "time"),
                     contentHtml = safeHtml,
-                    url = resolveForumUrl(document, card.attr("data-open-url"))
+                    url = resolveForumUrl(document, card.attr("data-open-url")),
+                    profileUrl = safeForumLink(card, ".nick a[href*='showuser=']", ".post_header a[href*='showuser=']", "a[href*='showuser=']"),
+                    avatarUrl = safeForumImage(card, ".post_header img.avatar", ".post_header .avatar img", ".post_header img[src]", "img.avatar")
                 )
             }.distinctBy { it.id }
         }
@@ -190,7 +194,11 @@ object ForumHtml {
                 )
                 val url = container.selectFirst("a[href*=findpost], a[href*=&p=], a[href*=?p=]")
                     ?.absUrl("href").orEmpty()
-                ForumPost(id.ifBlank { container.hashCode().toString() }, author, date, safeHtml, url)
+                ForumPost(
+                    id.ifBlank { container.hashCode().toString() }, author, date, safeHtml, url,
+                    profileUrl = safeForumLink(container, ".post_header a[href*='showuser=']", ".nick a[href*='showuser=']", "a[href*='showuser=']"),
+                    avatarUrl = safeForumImage(container, ".post_header img.avatar", ".post_header .avatar img", ".post_header img[src]", "img.avatar")
+                )
             }.distinctBy { it.id }
             if (modernPosts.isNotEmpty()) return modernPosts
         }
@@ -220,7 +228,11 @@ object ForumHtml {
                     "a[href*='findpost'], a[href*='&p='], a[href*='?p=']"
                 )?.absUrl("href").orEmpty()
 
-                ForumPost(id, author, date, safeHtml, url)
+                ForumPost(
+                    id, author, date, safeHtml, url,
+                    profileUrl = safeForumLink(postRoot, ".post_header a[href*='showuser=']", ".nick a[href*='showuser=']", "a[href*='showuser=']"),
+                    avatarUrl = safeForumImage(postRoot, ".post_header img.avatar", ".post_header .avatar img", ".post_header img[src]", "img.avatar")
+                )
             }.distinctBy { it.id }
             if (parsedBodies.isNotEmpty()) return parsedBodies
         }
@@ -276,10 +288,25 @@ object ForumHtml {
                 date = date,
                 contentHtml = safeHtml,
                 url = container.selectFirst("a[href*='findpost'], a[href*='&p='], a[href*='?p=']")
-                    ?.absUrl("href").orEmpty()
+                    ?.absUrl("href").orEmpty(),
+                profileUrl = safeForumLink(container, ".post_header a[href*='showuser=']", ".nick a[href*='showuser=']", "a[href*='showuser=']"),
+                avatarUrl = safeForumImage(container, ".post_header img.avatar", ".post_header .avatar img", ".post_header img[src]", "img.avatar")
             )
         }.distinctBy { it.id }
     }
+
+    private fun safeForumLink(element: Element, vararg selectors: String): String =
+        selectors.asSequence().mapNotNull { element.selectFirst(it) }
+            .map { it.absUrl("href") }.firstOrNull { isForumUrl(it) }.orEmpty()
+
+    private fun safeForumImage(element: Element, vararg selectors: String): String =
+        selectors.asSequence().mapNotNull { element.selectFirst(it) }
+            .map { image -> image.absUrl("src").ifBlank { image.absUrl("data-src") } }
+            .firstOrNull { value ->
+                val uri = runCatching { java.net.URI(value) }.getOrNull()
+                uri?.scheme.equals("https", true) &&
+                    (uri?.host?.equals("4pda.to", true) == true || uri?.host?.endsWith(".4pda.to", true) == true)
+            }.orEmpty()
 
     private fun firstPresent(element: Element, vararg selectors: String): Element? =
         selectors.firstNotNullOfOrNull { element.selectFirst(it) }
