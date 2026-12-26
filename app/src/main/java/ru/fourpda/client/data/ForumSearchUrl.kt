@@ -57,12 +57,12 @@ object ForumSearchUrl {
             "topic" -> {
                 val id = contextId(currentUrl, "topic")
                     ?: throw IllegalArgumentException("Откройте тему, чтобы искать только в ней")
-                params += "topics%5B%5D=$id"
+                params += "topics=$id"
             }
             "forum" -> {
                 val id = contextId(currentUrl, "forum")
                     ?: throw IllegalArgumentException("Откройте раздел, чтобы искать только в нём")
-                params += "forums%5B%5D=$id"
+                params += "forums=$id"
             }
         }
         return "https://4pda.to/forum/index.php?${params.joinToString("&")}"
