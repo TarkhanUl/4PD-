@@ -185,7 +185,7 @@ private fun ForumScreen(modifier: Modifier = Modifier) {
                             } else {
                                 Spacer(Modifier.height(8.dp))
                             }
-                            Text(post.content, style = MaterialTheme.typography.bodyMedium)
+                            ForumPostContent(post.contentHtml)
                         }
                     }
                 }
