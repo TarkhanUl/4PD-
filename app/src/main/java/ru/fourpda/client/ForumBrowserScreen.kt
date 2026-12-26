@@ -90,8 +90,16 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                             title = ForumHtml.pageTitle(document),
                             // Search pages must never include the forum's global section/navigation list.
                             sections = if (!searchPage && !sectionPage && !topicPage) ForumHtml.sections(document) else emptyList(),
-                            topics = if (sectionPage || (searchPage && !postSearch)) ForumHtml.topics(document) else emptyList(),
-                            posts = if (topicPage || postSearch) ForumHtml.posts(document) else emptyList()
+                            topics = when {
+                                sectionPage -> ForumHtml.topics(document)
+                                searchPage && !postSearch -> ForumHtml.searchTopics(document)
+                                else -> emptyList()
+                            },
+                            posts = when {
+                                topicPage -> ForumHtml.posts(document)
+                                postSearch -> ForumHtml.searchPosts(document)
+                                else -> emptyList()
+                            }
                         )
                     }.getOrNull()
                 }
