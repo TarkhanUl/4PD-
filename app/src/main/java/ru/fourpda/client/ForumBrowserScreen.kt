@@ -53,6 +53,7 @@ private data class ParsedForumPage(
 internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifier) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var parsingPage by remember { mutableStateOf(false) }
     var pageError by remember { mutableStateOf<String?>(null) }
     var currentUrl by remember(initialUrl) { mutableStateOf(initialUrl) }
     var parsedPage by remember { mutableStateOf<ParsedForumPage?>(null) }
@@ -62,14 +63,19 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
     fun parseCurrentPage(view: WebView) {
         val pageUrl = view.url ?: currentUrl
         if (!isAllowedForumUrl(pageUrl)) return
+        parsingPage = true
         view.evaluateJavascript("(function(){return document.documentElement.outerHTML;})()") { encoded ->
             if (encoded.isNullOrBlank() || encoded == "null") {
                 parsedPage = null
+                parsingPage = false
+                showWebsite = true
                 return@evaluateJavascript
             }
             val html = runCatching { JSONArray("[$encoded]").getString(0) }.getOrNull()
             if (html.isNullOrBlank()) {
                 parsedPage = null
+                parsingPage = false
+                showWebsite = true
                 return@evaluateJavascript
             }
             scope.launch {
@@ -88,6 +94,7 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                 }
                 parsedPage = result?.takeIf { it.hasContent }
                 showWebsite = parsedPage == null
+                parsingPage = false
             }
         }
     }
@@ -106,7 +113,11 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
     Box(modifier.fillMaxSize()) {
         AndroidView(
             modifier = Modifier.fillMaxSize().then(
-                if (parsedPage != null && !showWebsite) Modifier.alpha(0f) else Modifier
+                if (!showWebsite && pageError == null && (loading || parsingPage || parsedPage != null)) {
+                    Modifier.alpha(0f)
+                } else {
+                    Modifier
+                }
             ),
             factory = { context ->
                 CookieManager.getInstance().setAcceptCookie(true)
@@ -281,7 +292,18 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
             }
         }
 
-        if (loading) {
+        if (loading || parsingPage) {
+            Column(
+                modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                CircularProgressIndicator()
+                Text(
+                    if (parsingPage) "Подготавливаем нативный интерфейс…" else "Загрузка форума…",
+                    modifier = Modifier.padding(top = 12.dp),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
             LinearProgressIndicator(Modifier.align(Alignment.TopCenter).fillMaxWidth())
         }
         pageError?.let {
