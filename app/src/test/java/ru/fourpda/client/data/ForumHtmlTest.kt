@@ -94,6 +94,27 @@ class ForumHtmlTest {
     }
 
     @Test
+    fun searchTopicsUse4pdaTopicTitleRowsInsteadOfOtherShowtopicLinks() {
+        val document = Jsoup.parse(
+            """
+            <nav><a href="https://4pda.to/forum/index.php?showtopic=111">Старая тема из меню</a></nav>
+            <div class="search_results">
+                <div class="topic_title">
+                    <a href="https://4pda.to/forum/index.php?showtopic=222">Тема из результата поиска</a>
+                </div>
+            </div>
+            """.trimIndent(),
+            "https://4pda.to/forum/index.php?act=search"
+        )
+
+        val topics = ForumHtml.searchTopics(document)
+
+        assertEquals(1, topics.size)
+        assertEquals("222", topics.single().id)
+        assertEquals("Тема из результата поиска", topics.single().title)
+    }
+
+    @Test
     fun searchTopicsDoNotFallBackToEveryShowtopicLink() {
         val document = Jsoup.parse(
             """<nav><a href="https://4pda.to/forum/index.php?showtopic=111">Старая тема</a></nav>""",
