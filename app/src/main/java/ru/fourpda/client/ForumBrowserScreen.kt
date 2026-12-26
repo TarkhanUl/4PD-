@@ -80,7 +80,10 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
         view.evaluateJavascript("""(function(){
  const d=document, q=s=>d.querySelectorAll(s).length;
  const postBodyParents=Array.from(d.querySelectorAll(".post_body")).slice(0,3).map(e=>{let a=[],n=e;for(let i=0;n&&i<5;i++,n=n.parentElement){a.push(n.tagName.toLowerCase()+"#"+(n.id||"")+"."+String(n.className||"").trim().replace(/\\s+/g,"."));}return a.join(" <- ");}).join(" || ");
- return JSON.stringify({html:d.documentElement?d.documentElement.outerHTML:"",url:location.href,title:d.title,readyState:d.readyState,htmlLength:d.documentElement?.outerHTML?.length||0,textLength:d.body?.innerText?.length||0,bodyId:d.body?.id||"",topic:q("body#topic"),postContainer:q(".post_container"),postContainerWithId:q(".post_container[data-post-id]"),postBody:q(".post_body"),legacyPostId:q("div[id^='post_id_']"),postBlock:q(".post_block"),divPost:q("div.post"),postBodyParents});
+ const userHeader=d.querySelector("#header, header, #user_panel, .user_panel, .userbar, .user_bar, #userlinks, .userlinks, .ipsUserNav");
+ const userProfileLink=userHeader ? userHeader.querySelector("a[href*='showuser=']") : null;
+ const currentUserProfileUrl=userProfileLink ? new URL(userProfileLink.getAttribute("href"),location.href).href : "";
+ return JSON.stringify({currentUserProfileUrl,html:d.documentElement?d.documentElement.outerHTML:"",url:location.href,title:d.title,readyState:d.readyState,htmlLength:d.documentElement?.outerHTML?.length||0,textLength:d.body?.innerText?.length||0,bodyId:d.body?.id||"",topic:q("body#topic"),postContainer:q(".post_container"),postContainerWithId:q(".post_container[data-post-id]"),postBody:q(".post_body"),legacyPostId:q("div[id^='post_id_']"),postBlock:q(".post_block"),divPost:q("div.post"),postBodyParents});
 })()""") { encoded ->
             if (encoded.isNullOrBlank() || encoded == "null") {
                 if (attempt < 3) {
