@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONObject
 import org.jsoup.Jsoup
 import ru.fourpda.client.data.ForumHtml
 import ru.fourpda.client.data.ForumPost
@@ -58,13 +59,17 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
     var currentUrl by remember(initialUrl) { mutableStateOf(initialUrl) }
     var parsedPage by remember { mutableStateOf<ParsedForumPage?>(null) }
     var showWebsite by remember { mutableStateOf(false) }
+    var diagnosticReport by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     fun parseCurrentPage(view: WebView, attempt: Int = 0) {
         val pageUrl = view.url ?: currentUrl
         if (!isAllowedForumUrl(pageUrl)) return
         parsingPage = true
-        view.evaluateJavascript("(function(){return document.documentElement.outerHTML;})()") { encoded ->
+        view.evaluateJavascript("""(function(){
+ const d=document, q=s=>d.querySelectorAll(s).length;
+ return JSON.stringify({html:d.documentElement?d.documentElement.outerHTML:"",url:location.href,title:d.title,readyState:d.readyState,htmlLength:d.documentElement?.outerHTML?.length||0,textLength:d.body?.innerText?.length||0,bodyId:d.body?.id||"",topic:q("body#topic"),postContainer:q(".post_container"),postContainerWithId:q(".post_container[data-post-id]"),postBody:q(".post_body"),legacyPostId:q("div[id^='post_id_']"),postBlock:q(".post_block"),divPost:q("div.post")});
+})()""") { encoded ->
             if (encoded.isNullOrBlank() || encoded == "null") {
                 if (attempt < 3) {
                     view.postDelayed({ if (view.url == pageUrl) parseCurrentPage(view, attempt + 1) }, 700L)
@@ -75,7 +80,8 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                 }
                 return@evaluateJavascript
             }
-            val html = runCatching { JSONArray("[$encoded]").getString(0) }.getOrNull()
+            val payload = runCatching { JSONObject(JSONArray("[$encoded]").getString(0)) }.getOrNull()
+            val html = payload?.optString("html")
             if (html.isNullOrBlank()) {
                 if (attempt < 3) {
                     view.postDelayed({ if (view.url == pageUrl) parseCurrentPage(view, attempt + 1) }, 700L)
@@ -112,6 +118,7 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                     }.getOrNull()
                 }
                 val nativePage = result?.takeIf { it.hasContent }
+                diagnosticReport = if (nativePage == null) listOf("URL: " + (payload?.optString("url") ?: pageUrl), "Заголовок: " + (payload?.optString("title") ?: ""), "readyState: " + (payload?.optString("readyState") ?: ""), "HTML: " + (payload?.optInt("htmlLength") ?: html.length), "Текст: " + (payload?.optInt("textLength") ?: -1), "body id: " + (payload?.optString("bodyId") ?: ""), "body#topic: " + (payload?.optInt("topic") ?: -1), ".post_container: " + (payload?.optInt("postContainer") ?: -1), ".post_container[data-post-id]: " + (payload?.optInt("postContainerWithId") ?: -1), ".post_body: " + (payload?.optInt("postBody") ?: -1), "div[id^=post_id_]: " + (payload?.optInt("legacyPostId") ?: -1), ".post_block: " + (payload?.optInt("postBlock") ?: -1), "div.post: " + (payload?.optInt("divPost") ?: -1)).joinToString("\\n") else null
                 if (nativePage == null && attempt < 3 && view.url == pageUrl) {
                     view.postDelayed({ if (view.url == pageUrl) parseCurrentPage(view, attempt + 1) }, 700L)
                 } else {
