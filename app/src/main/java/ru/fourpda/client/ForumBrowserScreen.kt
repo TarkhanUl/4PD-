@@ -20,6 +20,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -294,16 +298,65 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                             items(page.posts, key = { "post-${it.id}" }) { post ->
                                 ElevatedCard(Modifier.fillMaxWidth()) {
                                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                                        Text(post.author, style = MaterialTheme.typography.titleMedium)
-                                        if (post.date.isNotBlank()) {
-                                            Text(
-                                                post.date,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(top = 3.dp, bottom = 10.dp)
-                                            )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (post.avatarUrl.isNotBlank()) {
+                                                AsyncImage(
+                                                    model = post.avatarUrl,
+                                                    contentDescription = "Аватар " + post.author,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.size(40.dp).clip(CircleShape)
+                                                )
+                                            } else {
+                                                Surface(
+                                                    modifier = Modifier.size(40.dp),
+                                                    shape = CircleShape,
+                                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Text(
+                                                            post.author.trim().firstOrNull()?.uppercase() ?: "?",
+                                                            style = MaterialTheme.typography.titleMedium,
+                                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                                if (post.profileUrl.isNotBlank()) {
+                                                    TextButton(
+                                                        onClick = {
+                                                            if (isAllowedForumUrl(post.profileUrl)) {
+                                                                parsedPage = null
+                                                                loading = true
+                                                                webView?.loadUrl(post.profileUrl)
+                                                            }
+                                                        },
+                                                        contentPadding = PaddingValues(0.dp)
+                                                    ) {
+                                                        Text(post.author, style = MaterialTheme.typography.titleMedium)
+                                                    }
+                                                } else {
+                                                    Text(post.author, style = MaterialTheme.typography.titleMedium)
+                                                }
+                                                if (post.date.isNotBlank()) {
+                                                    Text(
+                                                        post.date,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
                                         }
-                                        ForumPostContent(post.contentHtml)
+                                        ForumPostContent(post.contentHtml) { target ->
+                                            if (isAllowedForumUrl(target)) {
+                                                parsedPage = null
+                                                loading = true
+                                                webView?.loadUrl(target)
+                                            }
+                                        }
                                     }
                                 }
                             }
