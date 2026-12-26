@@ -123,12 +123,18 @@ internal fun ForumBrowserScreen(initialUrl: String, modifier: Modifier = Modifie
                         val document = Jsoup.parse(html, pageUrl)
                         val topicPage = pageUrl.contains("showtopic=")
                         val sectionPage = pageUrl.contains("showforum=")
+                        val pageUri = Uri.parse(pageUrl)
+                        val route = pageUri.path.orEmpty()
+                        val queryNames = pageUri.queryParameterNames
+                        val forumHomePage = route == "/forum/index.php" &&
+                            queryNames.none { it in setOf("act", "showforum", "showtopic", "showuser") }
                         val searchPage = pageUrl.contains("act=search")
                         val postSearch = searchPage && Regex("[?&]result=posts", RegexOption.IGNORE_CASE).containsMatchIn(pageUrl)
                         ParsedForumPage(
                             title = ForumHtml.pageTitle(document),
-                            // Search pages must never include the forum's global section/navigation list.
-                            sections = if (!searchPage && !sectionPage && !topicPage) ForumHtml.sections(document) else emptyList(),
+                            // Only the forum home may turn global navigation links into section cards.
+                            // News, QMS and profile pages must remain their own pages, not show forum navigation.
+                            sections = if (forumHomePage && !sectionPage && !topicPage && !searchPage) ForumHtml.sections(document) else emptyList(),
                             topics = when {
                                 sectionPage -> ForumHtml.topics(document)
                                 searchPage && !postSearch -> ForumHtml.searchTopics(document)
