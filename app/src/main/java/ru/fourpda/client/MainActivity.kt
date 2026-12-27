@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.fourpda.client.data.ForumHttpClient
+import ru.fourpda.client.data.NativeSiteRepository
 import ru.fourpda.client.data.ForumHtml
 import ru.fourpda.client.data.ForumSection
 import ru.fourpda.client.data.ForumTopic
@@ -48,17 +49,17 @@ private fun FourPdaApp() {
         Icons.Default.Home, Icons.Default.Home, Icons.Default.Search,
         Icons.Default.Person, Icons.Default.Person
     )
+    val repository = remember { NativeSiteRepository(ForumHttpClient()) }
     var selected by rememberSaveable { mutableIntStateOf(1) }
-    var feedVisited by rememberSaveable { mutableStateOf(false) }
     var forumVisited by rememberSaveable { mutableStateOf(true) }
     var searchVisited by rememberSaveable { mutableStateOf(false) }
     var qmsVisited by rememberSaveable { mutableStateOf(false) }
     var profileVisited by rememberSaveable { mutableStateOf(false) }
     var forumStartUrl by rememberSaveable { mutableStateOf("https://4pda.to/forum/index.php") }
-    var feedUrl by rememberSaveable { mutableStateOf("https://4pda.to/") }
-    var qmsUrl by rememberSaveable { mutableStateOf("https://4pda.to/forum/index.php?act=qms") }
     var profileUrl by rememberSaveable { mutableStateOf("https://4pda.to/forum/index.php?act=auth") }
     var loginInProgress by rememberSaveable { mutableStateOf(false) }
+    val selfUserId = Regex("[?&]showuser=(\\d+)").find(profileUrl)?.groupValues?.get(1)
+    val authenticated = !selfUserId.isNullOrBlank()
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = androidx.compose.ui.graphics.Color(0xFF64B5F6),
@@ -70,11 +71,13 @@ private fun FourPdaApp() {
                     title = { Text("4PDA™") },
                     actions = {
                         TextButton(onClick = {
-                            profileUrl = "https://4pda.to/forum/index.php?act=auth"
-                            loginInProgress = true
+                            if (!authenticated) {
+                                profileUrl = "https://4pda.to/forum/index.php?act=auth"
+                                loginInProgress = true
+                            }
                             selected = 4
                             profileVisited = true
-                        }) { Text("Войти") }
+                        }) { Text(if (authenticated) "Профиль" else "Войти") }
                     }
                 )
             },
@@ -86,7 +89,7 @@ private fun FourPdaApp() {
                             onClick = {
                                 selected = index
                                 when (index) {
-                                    0 -> feedVisited = true
+                                    0 -> Unit
                                     1 -> forumVisited = true
                                     2 -> searchVisited = true
                                     3 -> qmsVisited = true
@@ -101,14 +104,8 @@ private fun FourPdaApp() {
             }
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
-                if (feedVisited) {
-                    ForumBrowserScreen(
-                        initialUrl = feedUrl,
-                        modifier = if (selected == 0) Modifier.fillMaxSize() else Modifier.size(0.dp),
-                        active = selected == 0,
-                        onUrlChanged = { feedUrl = it },
-                        onUserProfileFound = { profileUrl = it }
-                    )
+                if (selected == 0) {
+                    NewsScreen(repository, Modifier.fillMaxSize())
                 }
                 if (forumVisited) {
                     ForumBrowserScreen(
@@ -116,7 +113,10 @@ private fun FourPdaApp() {
                         modifier = if (selected == 1) Modifier.fillMaxSize() else Modifier.size(0.dp),
                         active = selected == 1,
                         onUrlChanged = { forumStartUrl = it },
-                        onUserProfileFound = { profileUrl = it }
+                        onUserProfileFound = {
+                            profileUrl = it
+                            loginInProgress = false
+                        }
                     )
                 }
                 if (searchVisited) {
@@ -130,42 +130,55 @@ private fun FourPdaApp() {
                         }
                     )
                 }
-                if (qmsVisited) {
-                    ForumBrowserScreen(
-                        initialUrl = qmsUrl,
-                        modifier = if (selected == 3) Modifier.fillMaxSize() else Modifier.size(0.dp),
-                        active = selected == 3,
-                        onUrlChanged = { qmsUrl = it },
-                        onUserProfileFound = { profileUrl = it }
-                    )
-                }
-                if (profileVisited) {
-                    ForumBrowserScreen(
-                        initialUrl = profileUrl,
-                        modifier = if (selected == 4) Modifier.fillMaxSize() else Modifier.size(0.dp),
-                        active = selected == 4,
-                        onUserProfileFound = { profileUrl = it },
-                        onUrlChanged = { url ->
-                            val isNewsLanding = url.startsWith("https://4pda.to/news/")
-                            if (loginInProgress && isNewsLanding) {
-                                // Авторизация могла вернуть на главную новостей.
-                                // Не подменяем личный профиль адресом панели управления:
-                                // ссылка showuser=... будет обнаружена отдельно из шапки страницы.
-                                loginInProgress = false
-                            } else if (url.contains("showuser=")) {
-                                loginInProgress = false
-                                profileUrl = url
-                            } else if (!loginInProgress && !isNewsLanding) {
-                                profileUrl = url
-                            }
+                if (qmsVisited && selected == 3) {
+                    QmsScreen(
+                        userId = selfUserId,
+                        repository = repository,
+                        modifier = Modifier.fillMaxSize(),
+                        onLoginRequired = {
+                            profileUrl = "https://4pda.to/forum/index.php?act=auth"
+                            loginInProgress = true
+                            profileVisited = true
+                            selected = 4
                         }
                     )
+                }
+                if (profileVisited && selected == 4) {
+                    if (authenticated) {
+                        ProfileScreen(
+                            profileUrl = profileUrl,
+                            repository = repository,
+                            modifier = Modifier.fillMaxSize(),
+                            onOpenQms = {
+                                qmsVisited = true
+                                selected = 3
+                            }
+                        )
+                    } else {
+                        ForumBrowserScreen(
+                            initialUrl = profileUrl,
+                            modifier = Modifier.fillMaxSize(),
+                            active = true,
+                            onUserProfileFound = {
+                                profileUrl = it
+                                loginInProgress = false
+                            },
+                            onUrlChanged = { url ->
+                                val isLanding = url == "https://4pda.to/" || url.startsWith("https://4pda.to/news/")
+                                if (url.contains("showuser=")) {
+                                    profileUrl = url
+                                    loginInProgress = false
+                                } else if (!loginInProgress && !isLanding && url.contains("act=auth")) {
+                                    profileUrl = url
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }
     }
 }
-
 @Composable
 private fun ForumScreen(
     modifier: Modifier = Modifier,
